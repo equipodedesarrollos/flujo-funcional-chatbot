@@ -7,7 +7,11 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtDate = (iso) => iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" }) : "";
-const CANALES = ["WhatsApp", "Chat web", "Página web", "App móvil"];
+const CANALES = ["WhatsApp", "Página web"];
+// Versiones del bot que se pueden probar; la más reciente va primero
+const VERSIONES_BOT = ["ID_BOT_15_12_2026"];
+const AMBIENTES = ["Pruebas", "Producción"];
+const horaActual = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 const FLAG_LABELS = {
   modoSilencioso: "Modo silencioso", psicosocial: "Equipo psicosocial", sinDatos: "Sin autorización de datos",
   tercero: "Modo tercero", prioridad1: "Prioridad 1 (VS 72 h)", incumplio: "Incumplió medidas",
@@ -217,12 +221,14 @@ function viewSetup() {
             <a class="btn small" id="cw-abrir" target="_blank" rel="noopener" href="${esc(last.url || "#")}">Abrir la página</a>
           </div>
         </div>
-        <label class="f">Versión del bot <input name="version" value="${esc(last.version || "")}" placeholder="p. ej. build 2026-11-25"></label>
+        <label class="f">Versión del bot
+          <select name="version">${VERSIONES_BOT.map(v => `<option ${v === last.version ? "selected" : ""}>${v}</option>`).join("")}</select>
+        </label>
         <label class="f">Ambiente
-          <select name="ambiente">${["Pruebas (staging)", "Preproducción", "Producción"].map(a => `<option ${a === last.ambiente ? "selected" : ""}>${a}</option>`).join("")}</select>
+          <select name="ambiente">${AMBIENTES.map(a => `<option ${a === last.ambiente ? "selected" : ""}>${a}</option>`).join("")}</select>
         </label>
         <label class="f">Iniciar en el nodo <select name="start">${nodeOpts}</select></label>
-        <label class="f">Hora simulada (si aplica) <input name="hora" type="time"></label>
+        <label class="f">Hora de la prueba <input name="hora" type="time" value="${horaActual()}" title="Se toma la hora actual; cámbiela solo si la prueba simula otra hora"></label>
         <div class="full"><button class="btn primary big" type="submit">Iniciar recorrido →</button></div>
       </form>
     </section>
@@ -477,7 +483,7 @@ function viewFinish() {
 async function startAt(id) {
   if (RUN && !await ask("Hay una prueba en curso. Quedará guardada «en curso» en el Historial. ¿Iniciar una nueva desde " + id + "?")) return;
   const last = JSON.parse(localStorage.getItem("salvia-tester") || "{}");
-  startRun({ caseId: "", tester: Auth.user.nombre, canal: last.canal || CANALES[0], version: last.version || "", ambiente: last.ambiente || "", hora: "", start: id });
+  startRun({ caseId: "", tester: Auth.user.nombre, canal: CANALES.includes(last.canal) ? last.canal : CANALES[0], version: VERSIONES_BOT.includes(last.version) ? last.version : VERSIONES_BOT[0], ambiente: AMBIENTES.includes(last.ambiente) ? last.ambiente : AMBIENTES[0], hora: horaActual(), start: id });
 }
 
 /* --- historial */
@@ -618,8 +624,11 @@ function bindView() {
     setup.canal.onchange = () => cw.classList.toggle("hidden", setup.canal.value !== "Página web");
     setup.url.oninput = () => { const ok = /^https?:\/\//i.test(setup.url.value.trim()); $("#cw-abrir").href = ok ? setup.url.value.trim() : "#"; };
     $("#cw-abrir").onclick = (e) => { if ($("#cw-abrir").getAttribute("href") === "#") { e.preventDefault(); toast("Primero escriba la dirección de la página."); } };
+    // la hora se mantiene al día mientras nadie la cambie a mano
+    setup.hora.oninput = () => setup.hora.dataset.manual = "1";
     setup.onsubmit = (e) => {
       e.preventDefault();
+      if (!setup.hora.dataset.manual) setup.hora.value = horaActual();
       const f = Object.fromEntries(new FormData(setup));
       const url = f.canal === "Página web" ? (f.url || "").trim() : "";
       if (f.canal === "Página web" && !/^https?:\/\//i.test(url)) { toast("Escriba la dirección de la página donde está el chatbot."); setup.url.focus(); return; }
