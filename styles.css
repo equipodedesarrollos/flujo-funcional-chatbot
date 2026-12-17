@@ -486,3 +486,44 @@ tbody tr:hover { background: var(--lila-3); }
   table:not(.keep) td:has(> .btn)::before { display: none; }
   table:not(.keep) td > .btn { flex: 1 1 0; margin: 0 !important; }
 }
+
+/* Versión del árbol con que se hizo cada prueba */
+.ver { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ver.actual { background: var(--lila-3); color: var(--morado); }
+.ver.anterior { background: #eee9f0; color: #6d6472; }
+
+/* Diagrama del árbol v03: dos zonas como en el flujo final */
+.flow .panel.crit { fill: #fdf0ef; stroke: #f3c9c5; }
+.flow .panel.ord { fill: #f2f6fb; stroke: #d5e1ee; }
+.flow .lane.ord { fill: #3d6a91; }
+.flow .sub.ord { fill: #3d6a91; font-size: 10px; }
+.flow .nd.t-documento rect:first-child { stroke-dasharray: 4 3; }
+.flow .nd.t-documento .strip { fill: #b28cc0; }
+.flow .nd.t-informacion .strip { fill: #8fb3d9; }
+.flow .nd.t-sistema .strip { fill: #9a9a9a; }
+.flow .elbl { font-size: 10px; font-weight: 700; fill: #8a6c75; }
+
+/* Ingreso y trazabilidad */
+body.sin-sesion .tabs { display: none; }
+.login-wrap { display: grid; place-items: start center; padding: 24px 0 60px; }
+.login { width: min(460px, 100%); text-align: center; }
+.login .form { text-align: left; margin-top: 12px; }
+.login-flor { height: 64px; }
+.login h2 { margin: 6px 0 4px; }
+.login-tabs { justify-content: center; margin-top: 10px; }
+.login-msg { color: var(--ko); font-weight: 600; margin: 0; }
+.login-consulta { margin-top: 14px; }
+.login-nota { margin: 14px 0 0; text-align: left; }
+.userbox { display: flex; align-items: center; gap: 10px; margin-left: 10px; }
+.ub-ico { width: 34px; height: 34px; border-radius: 50%; background: var(--morado); color: #fff; display: grid; place-items: center; font-weight: 800; flex: none; }
+.ub-txt { display: flex; flex-direction: column; line-height: 1.15; }
+.ub-txt small { color: var(--gris); font-size: 12px; }
+.pend { background: #fff4c7; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; font-size: 14px; }
+.traza-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+table.traza td { font-size: 13.5px; }
+@media (max-width: 760px) {
+  .userbox { margin-left: 0; width: 100%; }
+  .ub-txt { flex: 1; }
+  .traza-filtros { grid-template-columns: minmax(0, 1fr); }
+}
+.login .link { color: var(--morado); font-weight: 600; }
