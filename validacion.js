@@ -1,5 +1,5 @@
 /* Pestaña «Validación del bot»: estado general, criterios de salida, evidencias, defectos,
-   cambios frente al árbol anterior, hallazgos y recomendaciones.
+   cambios frente al árbol anterior y hallazgos.
    Las cifras de pruebas se calculan en vivo con lo registrado en la app; la cobertura
    y los criterios solo cuentan las pruebas hechas con el árbol vigente. */
 
@@ -50,36 +50,6 @@ function valCriteria(st) {
     ["Hallazgos críticos o altos abiertos", `${st.hzAbiertosCA}`, "0", st.hzAbiertosCA === 0],
     ["Validación psicosocial y jurídica", "Pendiente", "Firmada", false],
   ];
-}
-
-/* Mejoras del árbol frente al anterior y hallazgos altos que siguen sin decidir */
-function mejorasYPendientes(hz) {
-  const mejoras = VAL.justificacion.filter(j => !/pendiente/i.test(j[0]));
-  const abiertos = hz.filter(h => !["Resuelto", "Aceptado"].includes(h.estado));
-  const altos = abiertos.filter(h => ["Crítica", "Alta"].includes(h.sev));
-  const otros = abiertos.length - altos.length;
-  const nodos = t => [...new Set((t.match(/\b(?:N\d+a?|RC\d+[a-z]?|E\d+a?|HG|HD|DEF-\d+)\b/g) || []))];
-  const primeraFrase = t => (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0];
-  return `<div class="mp">
-    <div class="mp-col mp-ok">
-      <div class="mp-head"><div><b>Lo que mejora</b><span>${mejoras.length} cambios a favor de quien reporta</span></div></div>
-      ${mejoras.map((m, i) => `<div class="mp-item">
-        <span class="mp-n">${i + 1}</span>
-        <div><b>${esc(m[0])}</b><p>${esc(m[1])}</p>
-        ${nodos(m[1]).length ? `<div class="mp-tags">${nodos(m[1]).map(n => `<span>${n}</span>`).join("")}</div>` : ""}</div>
-      </div>`).join("")}
-    </div>
-    <div class="mp-col mp-pend">
-      <div class="mp-head"><div><b>Lo que falta decidir</b><span>${altos.length ? `${altos.length} hallazgo${altos.length > 1 ? "s" : ""} de severidad alta sin resolver` : "No hay hallazgos altos abiertos"}</span></div></div>
-      ${altos.map(h => `<div class="mp-item">
-        <span class="mp-id">${h.id}</span>
-        <div><b>${esc(primeraFrase(h.hallazgo))}</b>
-        <p><span class="mp-lbl">Propuesta</span> ${esc(h.reco)}</p>
-        <div class="mp-tags"><span class="mp-sev">${h.sev}</span>${h.nodo.split(/,\s*/).map(n => `<span>${esc(n)}</span>`).join("")}<span class="mp-st">${esc(h.estado)}</span></div></div>
-      </div>`).join("")}
-      ${otros ? `<a class="mp-more" href="#v-hallazgos" data-vgo="Abiertos">Ver también ${otros} hallazgo${otros > 1 ? "s" : ""} de severidad media o baja →</a>` : ""}
-    </div>
-  </div>`;
 }
 
 // Arma todas las secciones. mode "app" agrega filtros y selectores; "informe" es para descargar
@@ -157,18 +127,15 @@ function valSections(runs, mode) {
       "Las pruebas del 25 y 26 de noviembre se hicieron con el v0.6. Por eso se conservan como historial y el plan de casos se rehízo para el v03."),
     sec("hallazgos", "Hallazgos de la revisión del árbol", `
       ${enApp ? `<div class="vfilter">${["Todos", "Abiertos", "Parcial", "Resuelto"].map(f => `<button class="ptab ${VAL_FILTER === f ? "on" : ""}" data-vfilter="${f}">${f}</button>`).join("")}</div>` : ""}
-      <table><thead><tr><th>ID</th><th>Nodo / regla</th><th>Severidad</th><th>Hallazgo</th><th>Recomendación</th><th>Estado</th></tr></thead><tbody>
-      ${shown.map(h => `<tr><td><b>${h.id}</b></td><td>${esc(h.nodo)}</td><td><span class="peso ${["Crítica", "Alta"].includes(h.sev) ? "Crítica" : "Moderada"}">${h.sev}</span></td><td>${esc(h.hallazgo)}</td><td>${esc(h.reco)}${h.nota ? `<br><span class="muted small">${esc(h.nota)}</span>` : ""}</td><td>${selEstado(h.id, h.estado, ["Abierto", "Parcial", "Resuelto", "Aceptado"], "data-hz")}</td></tr>`).join("")}</tbody></table>`,
+      <table><thead><tr><th>ID</th><th>Nodo / regla</th><th>Severidad</th><th>Hallazgo</th><th>Estado</th></tr></thead><tbody>
+      ${shown.map(h => `<tr><td><b>${h.id}</b></td><td>${esc(h.nodo)}</td><td><span class="peso ${["Crítica", "Alta"].includes(h.sev) ? "Crítica" : "Moderada"}">${h.sev}</span></td><td>${esc(h.hallazgo)}${h.nota ? `<br><span class="muted small">${esc(h.nota)}</span>` : ""}</td><td>${selEstado(h.id, h.estado, ["Abierto", "Parcial", "Resuelto", "Aceptado"], "data-hz")}</td></tr>`).join("")}</tbody></table>`,
       `${st.hzResueltos} resueltos de ${VAL.hallazgos.length}. ${app ? "Cambie el estado cuando el equipo resuelva o acepte un hallazgo; queda guardado en este navegador." : ""}`),
-    sec("justificacion", `Qué mejora el ${TREE_VERSION} y qué queda pendiente`, mejorasYPendientes(hz),
-      "Lectura del árbol frente al anterior, para decidir qué validar con los equipos psicosocial y jurídico antes de implementarlo."),
-    sec("recomendaciones", "Recomendaciones y próximos pasos", `<ol class="vreco">${VAL.recomendaciones.map(r => `<li>${esc(r)}</li>`).join("")}</ol>`),
   ].join("");
 }
 
 async function viewValidacion() {
   const runs = await DB.all();
-  const nav = [["estado", "Estado"], ["realizadas", "Validaciones realizadas"], ["recorridos", "Recorridos del árbol"], ["criterios", "Criterios de salida"], ["evidencias", "Evidencias"], ["defectos", "Defectos"], ["comparacion", "Cambios árbol de decisión"], ["hallazgos", "Hallazgos"], ["justificacion", "Mejoras y pendientes"], ["recomendaciones", "Recomendaciones"]];
+  const nav = [["estado", "Estado"], ["realizadas", "Validaciones realizadas"], ["recorridos", "Recorridos del árbol"], ["criterios", "Criterios de salida"], ["evidencias", "Evidencias"], ["defectos", "Defectos"], ["comparacion", "Cambios árbol de decisión"], ["hallazgos", "Hallazgos"]];
   return `<div class="vgrid">
     <aside class="card vnav">
       <h3>Validación del bot</h3>
