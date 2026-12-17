@@ -16,7 +16,7 @@ const FLAG_LABELS = {
 };
 FLAG_LABELS.tercero = "Perfil: tercero";
 
-let VIEW = ["ejecutar", "validacion", "historial", "cobertura"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
+let VIEW = ["ejecutar", "validacion", "historial", "cobertura", "trazabilidad"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
 let RUN = null;        // ejecución en curso
 let ALL_RUNS = [];     // todas las pruebas guardadas (para comentarios por nodo)
 let DRAFT = null;      // paso en edición
@@ -122,10 +122,17 @@ function runStats(run) {
 
 /* ------------------------------------------------------------------ vistas */
 async function render() {
-  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === VIEW));
   const app = $("#app");
+  // sin sesión solo se muestra el ingreso
+  document.body.classList.toggle("sin-sesion", !Auth.user);
+  $("#userbox").innerHTML = userBox();
+  if (!Auth.user) { app.innerHTML = viewLogin(); bindLogin(); return; }
+  Auth.touch();
+  const lo = $("#logout"); if (lo) lo.onclick = async () => { saveDraftFields(); if (RUN) await persist(); await Auth.logout(); RUN = null; DRAFT = null; render(); };
+  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === VIEW));
   if (VIEW === "ejecutar") { try { ALL_RUNS = await DB.all(); } catch { ALL_RUNS = []; } }
-  if (VIEW === "ejecutar") app.innerHTML = RUN ? (RUN.current === "FIN" ? viewFinish() : viewRun()) : viewSetup();
+  if (VIEW === "ejecutar") app.innerHTML = !Auth.can("ejecutar") ? viewSoloConsulta() : RUN ? (RUN.current === "FIN" ? viewFinish() : viewRun()) : viewSetup();
+  if (VIEW === "trazabilidad") app.innerHTML = await viewTrazabilidad();
   if (VIEW === "validacion") app.innerHTML = await viewValidacion();
   if (VIEW === "historial") app.innerHTML = await viewHistory();
   if (VIEW === "cobertura") app.innerHTML = await viewCoverage();
@@ -133,6 +140,7 @@ async function render() {
   $$("[data-zoom]").forEach(i => i.onclick = () => showImage(i.src));
   bindPanel();
   if (VIEW === "validacion") bindValidacion();
+  if (VIEW === "trazabilidad") bindTrazabilidad();
   if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "Na") : RUN.current); }
 }
 
@@ -156,10 +164,20 @@ function bindPanel() {
   });
 }
 
+/* --- rol de consulta */
+function viewSoloConsulta() {
+  return `<section class="card empty"><img src="logo-flor.png" alt="">
+    <h2>Ingresó con rol de consulta</h2>
+    <p class="muted">Puede revisar la validación del bot, el historial, la cobertura y la trazabilidad. Para registrar pruebas, ingrese con un usuario de rol Tester o Coordinación.</p>
+    <div class="row" style="justify-content:center"><button class="btn primary" data-goto="validacion">Ver la validación del bot</button><button class="btn" data-goto="historial">Ver el historial</button></div>
+  </section>`;
+}
+
 /* --- configurar prueba */
 function viewSetup() {
   const last = JSON.parse(localStorage.getItem("salvia-tester") || "{}");
   const mods = [...new Set(CASES.map(c => c.modulo))];
+  const pend = ALL_RUNS.filter(r => r.status === "en curso" && esArbolActual(r) && r.usuario && r.usuario.correo === Auth.user.correo);
   const caseOpts = mods.map(m => `<optgroup label="${esc(m)}">${CASES.filter(c => c.modulo === m).map(c => `<option value="${c.id}">${c.id} · ${esc(c.pasos.slice(0, 80))}</option>`).join("")}</optgroup>`).join("");
   const nodeOpts = NODE_ORDER.map(id => `<option value="${id}" ${id === "Na" ? "selected" : ""}>${esc(nodeLabel(id))}</option>`).join("");
   return `
@@ -169,13 +187,14 @@ function viewSetup() {
       <div>
         <h2>Nueva prueba</h2>
         <p class="muted">Recorra el árbol al mismo tiempo que conversa con el chatbot real. En cada nodo registre la respuesta, si el bot <b>cumple</b> o <b>no cumple</b> y el pantallazo.</p>
+        ${pend.length ? `<p class="pend">Tiene ${pend.length} prueba${pend.length === 1 ? "" : "s"} en curso: ${pend.map(r => `<button class="link" data-resume="${r.id}">${esc(r.caseId || "libre")} · ${fmtDate(r.start)}</button>`).join(" · ")}</p>` : ""}
       </div>
       <form id="setup" class="form">
         <label class="f full">Caso del plan de pruebas
           <select name="caseId"><option value="">— Recorrido libre (sin caso) —</option>${caseOpts}</select>
         </label>
         <div class="full" id="case-preview"></div>
-        <label class="f">Tester <input name="tester" required value="${esc(last.tester || "")}" placeholder="Nombre de quien prueba"></label>
+        <label class="f">Tester <input name="tester" required readonly value="${esc(Auth.user.nombre)}" title="Se toma de la sesión"></label>
         <label class="f">Canal
           <select name="canal">${CANALES.map(c => `<option ${c === last.canal ? "selected" : ""}>${c}</option>`).join("")}</select>
         </label>
@@ -234,7 +253,7 @@ function statusBar() {
   const flags = Object.keys(RUN.flags).filter(f => f !== "prioridad1");
   return `<div class="statusbar">
     <div class="sb-case"><span class="muted">Caso</span><b>${c ? c.id : "Libre"}</b>${c ? `<button class="link" id="toggle-case">ver detalle</button>` : ""}</div>
-    <div><span class="muted">Tester</span><b>${esc(RUN.tester || "—")}</b></div>
+    <div><span class="muted">Tester</span><b>${esc(RUN.usuario ? RUN.usuario.nombre : RUN.tester || "—")}</b></div>
     <div><span class="muted">Canal</span><b>${esc(RUN.canal)}</b></div>
     <div class="sb-k ok"><b>${st.ok}</b><span>cumple</span></div>
     <div class="sb-k ko"><b>${st.ko}</b><span>no cumple</span></div>
@@ -413,7 +432,7 @@ function viewFinish() {
 async function startAt(id) {
   if (RUN && !await ask("Hay una prueba en curso. Quedará guardada «en curso» en el Historial. ¿Iniciar una nueva desde " + id + "?")) return;
   const last = JSON.parse(localStorage.getItem("salvia-tester") || "{}");
-  startRun({ caseId: "", tester: last.tester || "", canal: last.canal || CANALES[0], version: last.version || "", ambiente: last.ambiente || "", hora: "", start: id });
+  startRun({ caseId: "", tester: Auth.user.nombre, canal: last.canal || CANALES[0], version: last.version || "", ambiente: last.ambiente || "", hora: "", start: id });
 }
 
 /* --- historial */
@@ -424,27 +443,27 @@ async function viewHistory() {
   <section class="card">
     <div class="row" style="margin-bottom:12px">
       <h2 style="margin:0">Historial de pruebas</h2><span class="spacer"></span>
-      <button class="btn small" id="exp-csv">Exportar CSV</button>
-      <button class="btn small" id="exp-json">Respaldo (JSON)</button>
-      <label class="btn small">Importar respaldo<input type="file" id="imp-json" accept=".json" hidden></label>
-      <button class="btn small danger" id="clear-all">Limpiar todo</button>
+      ${Auth.can("exportar") ? `<button class="btn small" id="exp-csv">Exportar CSV</button>
+      <button class="btn small" id="exp-json">Respaldo (JSON)</button>` : ""}
+      ${Auth.can("admin") ? `<label class="btn small">Importar respaldo<input type="file" id="imp-json" accept=".json" hidden></label>
+      <button class="btn small danger" id="clear-all">Limpiar todo</button>` : ""}
     </div>
     <table>
-      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Tester</th><th>Canal</th><th>Pasos</th><th>✓ / ✗</th><th>📎</th><th>Resultado</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>✓ / ✗</th><th>📎</th><th>Resultado</th><th></th></tr></thead>
       <tbody>
         ${runs.map(r => { const s = runStats(r); return `<tr>
           <td>${fmtDate(r.start)}</td>
           <td><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "—")}</span></td>
           <td>${r.caseId || "<span class='muted'>libre</span>"}</td>
-          <td>${esc(r.tester)}</td><td>${esc(r.canal)}</td>
+          <td>${esc(r.usuario ? r.usuario.nombre : r.tester)}${r.usuario ? `<br><span class="muted small">${esc(r.usuario.rol)}</span>` : ""}</td><td>${esc(r.canal)}</td>
           <td>${r.steps.map(x => x.nodeId).join(" › ")}</td>
           <td>${s.ok} / ${s.ko}</td><td>${s.shots}</td>
           <td>${r.status === "en curso" ? `<span class="pill curso">En curso</span>` : `<span class="pill ${r.result}">${r.result}</span>`}</td>
           <td class="row">
-            ${r.status === "en curso" && esArbolActual(r) ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
+            ${r.status === "en curso" && esArbolActual(r) && Auth.can("ejecutar") && (Auth.can("admin") || (r.usuario && r.usuario.correo === Auth.user.correo)) ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
             <button class="btn small" data-detail="${r.id}">Ver</button>
-            <button class="btn small" data-report="${r.id}">Informe</button>
-            <button class="btn small danger" data-delete="${r.id}">Eliminar</button>
+            ${Auth.can("exportar") ? `<button class="btn small" data-report="${r.id}">Informe</button>` : ""}
+            ${Auth.can("eliminar", r) ? `<button class="btn small danger" data-delete="${r.id}">Eliminar</button>` : ""}
           </td></tr>`; }).join("")}
       </tbody>
     </table>
@@ -522,9 +541,11 @@ async function persist() {
 }
 
 async function startRun(meta) {
-  RUN = { id: uid(), ...meta, treeVersion: TREE_VERSION, start: new Date().toISOString(), steps: [], current: meta.start, flags: {}, prioridad: null, status: "en curso" };
+  const usuario = { correo: Auth.user.correo, nombre: Auth.user.nombre, rol: Auth.user.rol };
+  RUN = { id: uid(), ...meta, tester: usuario.nombre, usuario, treeVersion: TREE_VERSION, start: new Date().toISOString(), steps: [], current: meta.start, flags: {}, prioridad: null, status: "en curso" };
   DRAFT = newDraft(RUN.current);
   await persist();
+  await logEvent("Prueba iniciada", `${RUN.caseId ? "Caso " + RUN.caseId : "Recorrido libre"} · ${RUN.canal} · ${RUN.ambiente || ""} · inicia en ${RUN.current} · ${TREE_VERSION}`, RUN);
   VIEW = "ejecutar";
   render();
 }
@@ -603,7 +624,9 @@ function bindView() {
       }
       const useReal = DRAFT.verdict === "No cumple" && DRAFT.realNode && DRAFT.followReal;
       const nextUsed = useReal ? DRAFT.realNode : exp;
-      RUN.steps.push({ ...DRAFT, expected: exp, nextUsed, at: new Date().toISOString(), prevFlags, prevPrio });
+      RUN.steps.push({ ...DRAFT, expected: exp, nextUsed, at: new Date().toISOString(), por: Auth.user.correo, porNombre: Auth.user.nombre, prevFlags, prevPrio });
+      const pasoN = RUN.steps.length, st = RUN.steps[pasoN - 1];
+      logEvent("Paso registrado", `Paso ${pasoN} · ${st.nodeId}: ${answerText(st)} → ${nextUsed} · ${st.verdict}${st.shots.length ? ` · ${st.shots.length} pantallazo${st.shots.length === 1 ? "" : "s"}` : ""}`, RUN);
       RUN.current = nextUsed;
       DRAFT = nextUsed === "FIN" ? null : newDraft(nextUsed);
       await persist();
@@ -614,6 +637,7 @@ function bindView() {
     const undo = $("#btn-undo");
     if (undo) undo.onclick = async () => {
       const last = RUN.steps.pop(); if (!last) return;
+      logEvent("Paso deshecho", `Paso ${RUN.steps.length + 1} · ${last.nodeId}`, RUN);
       RUN.flags = last.prevFlags; RUN.prioridad = last.prevPrio;
       RUN.current = last.nodeId; RUN.result = null;
       DRAFT = { ...last }; delete DRAFT.expected; delete DRAFT.nextUsed; delete DRAFT.prevFlags; delete DRAFT.prevPrio;
@@ -623,14 +647,17 @@ function bindView() {
     const end = $("#btn-end");
     if (end) end.onclick = async () => {
       if (!await ask("¿Terminar el recorrido en este nodo? El paso actual no se guarda.")) return;
-      RUN.endedAt = RUN.current; RUN.current = "FIN"; DRAFT = null; await persist(); render();
+      RUN.endedAt = RUN.current; RUN.current = "FIN"; DRAFT = null; await persist();
+      logEvent("Recorrido terminado manualmente", `En ${RUN.endedAt}`, RUN); render();
     };
 
     const save = $("#btn-save");
     if (save) save.onclick = async () => {
       RUN.result = $("#result").value; RUN.defect = $("#defect").value; RUN.finalNote = $("#final-note").value;
       RUN.status = "finalizada"; RUN.end = new Date().toISOString(); RUN.draft = null;
+      RUN.cerradaPor = { correo: Auth.user.correo, nombre: Auth.user.nombre, rol: Auth.user.rol };
       await DB.put(RUN);
+      await logEvent("Prueba guardada", `Resultado: ${RUN.result}${RUN.defect ? " · " + RUN.defect : ""} · ${RUN.steps.length} pasos`, RUN);
       const id = RUN.id; RUN = null; DRAFT = null;
       toast("Prueba guardada");
       VIEW = "historial"; await render();
@@ -640,24 +667,40 @@ function bindView() {
   }
 
   // historial
-  $$("[data-resume]").forEach(b => b.onclick = async () => { RUN = await DB.get(b.dataset.resume); DRAFT = RUN.draft || (RUN.current !== "FIN" ? newDraft(RUN.current) : null); VIEW = "ejecutar"; render(); });
+  $$("[data-resume]").forEach(b => b.onclick = async () => {
+    saveDraftFields(); if (RUN) await persist();
+    RUN = await DB.get(b.dataset.resume); DRAFT = RUN.draft || (RUN.current !== "FIN" ? newDraft(RUN.current) : null); VIEW = "ejecutar";
+    await logEvent("Prueba reanudada", `En ${RUN.current}`, RUN); render();
+  });
+  $$("[data-goto]").forEach(b => b.onclick = () => { VIEW = b.dataset.goto; render(); });
   $$("[data-detail]").forEach(b => b.onclick = async () => detail(await DB.get(b.dataset.detail)));
   $$("[data-report]").forEach(b => b.onclick = () => report(b.dataset.report));
   $$("[data-delete]").forEach(b => b.onclick = async () => {
-    if (!await ask("¿Eliminar esta prueba y sus pantallazos? No se puede deshacer.")) return;
+    if (!await ask("¿Eliminar esta prueba y sus pantallazos? No se puede deshacer. Quedará constancia en la bitácora.")) return;
+    const r = await DB.get(b.dataset.delete);
+    await logEvent("Prueba eliminada", `${r.caseId || "libre"} del ${fmtDate(r.start)} · ${r.steps.length} pasos · registrada por ${r.usuario ? r.usuario.nombre : r.tester}`, r);
     await DB.del(b.dataset.delete); if (RUN && RUN.id === b.dataset.delete) { RUN = null; DRAFT = null; } render();
   });
-  const ej = $("#exp-json"); if (ej) ej.onclick = async () => download(`salvia_pruebas_respaldo_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await DB.all()), "application/json");
+  const ej = $("#exp-json"); if (ej) ej.onclick = async () => {
+    const pruebas = await DB.all();
+    await logEvent("Respaldo exportado", `${pruebas.length} pruebas`);
+    const data = { formato: "salvia-respaldo-2", exportado: new Date().toISOString(), por: Auth.user.nombre, arbol: TREE_VERSION, pruebas, bitacora: await DB.log.all() };
+    download(`salvia_pruebas_respaldo_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), "application/json");
+  };
   const ca = $("#clear-all"); if (ca) ca.onclick = async () => {
     if (!await ask("¿Borrar TODAS las pruebas y pantallazos guardados en este navegador? Descargue antes un respaldo si lo necesita.")) return;
-    await clearAll(); toast("Sistema limpio"); VIEW = "ejecutar"; render();
+    await clearAll(); await logEvent("Limpieza de pruebas", "Se borraron todas las pruebas de este navegador"); toast("Sistema limpio"); VIEW = "ejecutar"; render();
   };
   const ec = $("#exp-csv"); if (ec) ec.onclick = exportCSV;
   const ij = $("#imp-json"); if (ij) ij.onchange = async () => {
     try {
       const data = JSON.parse(await ij.files[0].text());
-      for (const r of data) await DB.put(r);
-      toast(`${data.length} pruebas importadas`); render();
+      const pruebas = Array.isArray(data) ? data : data.pruebas || [];
+      for (const r of pruebas) await DB.put(r);
+      let ev = 0;
+      for (const e of (data.bitacora || [])) { try { await DB.log.add(e); ev++; } catch { /* ya estaba */ } }
+      await logEvent("Respaldo importado", `${pruebas.length} pruebas y ${ev} eventos de bitácora${data.por ? " · exportado por " + data.por : ""}`);
+      toast(`${pruebas.length} pruebas importadas`); render();
     } catch { toast("El archivo no es un respaldo válido."); }
   };
 
@@ -693,14 +736,22 @@ function runHeader(r) {
   const s = runStats(r); const c = findCase(r.caseId);
   return `<p><b>Caso:</b> ${c ? `${c.id} – ${esc(c.pasos)}` : "Recorrido libre"}<br>
   ${c ? `<b>Resultado esperado del caso:</b> ${esc(c.esperado)}<br>` : ""}
-  <b>Tester:</b> ${esc(r.tester)} · <b>Canal:</b> ${esc(r.canal)} · <b>Versión bot:</b> ${esc(r.version || "—")} · <b>Ambiente:</b> ${esc(r.ambiente || "—")}${r.hora ? ` · <b>Hora simulada:</b> ${r.hora}` : ""}<br>
+  <b>Registrada por:</b> ${esc(r.usuario ? `${r.usuario.nombre} (${r.usuario.rol}, ${r.usuario.correo || "sin correo"})` : r.tester)}${r.cerradaPor && r.usuario && r.cerradaPor.correo !== r.usuario.correo ? ` · <b>Cerrada por:</b> ${esc(r.cerradaPor.nombre)}` : ""} · <b>Canal:</b> ${esc(r.canal)} · <b>Versión bot:</b> ${esc(r.version || "—")} · <b>Ambiente:</b> ${esc(r.ambiente || "—")}${r.hora ? ` · <b>Hora simulada:</b> ${r.hora}` : ""}<br>
   <b>Inicio:</b> ${fmtDate(r.start)} · <b>Fin:</b> ${fmtDate(r.end)} · <b>Árbol:</b> ${r.treeVersion}<br>
   <b>Pasos:</b> ${s.total} · <b>Cumple:</b> ${s.ok} · <b>No cumple:</b> ${s.ko} · <b>Resultado:</b> ${r.result || "En curso"}${r.defect ? ` · <b>Defecto:</b> ${esc(r.defect)}` : ""}${r.endedAt ? ` · <b>Terminado manualmente en:</b> ${r.endedAt}` : ""}</p>
   ${r.finalNote ? `<p><b>Conclusión:</b> ${esc(r.finalNote)}</p>` : ""}`;
 }
 
-function detail(r) {
+function trazaTable(ev) {
+  if (!ev.length) return `<p class="muted">Sin eventos en la bitácora (prueba registrada antes del inicio de sesión).</p>`;
+  return `<table><thead><tr><th>Fecha y hora</th><th>Persona</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>
+    ${ev.map(e => `<tr><td>${fmtDateSec(e.fecha)}</td><td>${esc(e.nombre)}${e.rol ? ` <span class="muted">(${esc(e.rol)})</span>` : ""}</td><td>${esc(e.accion)}</td><td>${esc(e.detalle)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+async function detail(r) {
+  const ev = await eventosDe(r.id);
   modal(`<h2>Detalle de la prueba</h2>${runHeader(r)}${stepsTable(r, false)}
+    <h3>Trazabilidad</h3>${trazaTable(ev)}
     ${(r.finalShots || []).length ? `<h3>Pantallazos finales</h3>${r.finalShots.map(s => `<img src="${s.data}" data-zoom style="height:90px;margin:4px;border-radius:6px;cursor:zoom-in">`).join("")}` : ""}
     <div class="row" style="margin-top:14px"><span class="spacer"></span><button class="btn primary" id="detail-report">Descargar informe</button></div>`);
   $$("[data-zoom]").forEach(i => i.onclick = () => showImage(i.src));
@@ -723,16 +774,19 @@ async function report(id) {
   <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Informe de prueba del chatbot</h1><div class="muted">Generado ${fmtDate(new Date().toISOString())}</div></div></header>
   ${runHeader(r)}
   <h3>Recorrido</h3>${stepsTable(r, true)}
+  <h3>Trazabilidad</h3>${trazaTable(await eventosDe(r.id))}
   ${(r.finalShots || []).length ? `<h3>Pantallazos finales</h3>${r.finalShots.map(s => `<img class="shot" src="${s.data}">`).join("")}` : ""}
   </body></html>`;
   download(`Informe_prueba_${r.caseId || "libre"}_${r.start.slice(0, 10)}.html`, html, "text/html");
+  logEvent("Informe descargado", "", r);
 }
 
 async function exportCSV() {
   const runs = await DB.all();
-  const head = ["id_prueba", "caso", "tester", "canal", "version_bot", "ambiente", "inicio", "resultado_caso", "defecto", "paso", "nodo", "respuesta", "destino_esperado", "destino_real", "resultado_paso", "observaciones", "num_pantallazos"];
+  const head = ["id_prueba", "arbol", "caso", "registrada_por", "correo", "canal", "version_bot", "ambiente", "inicio", "resultado_caso", "defecto", "paso", "nodo", "respuesta", "destino_esperado", "destino_real", "resultado_paso", "observaciones", "num_pantallazos", "paso_registrado_por", "fecha_paso"];
   const rows = [head];
-  runs.forEach(r => r.steps.forEach((s, i) => rows.push([r.id, r.caseId, r.tester, r.canal, r.version, r.ambiente, r.start, r.result || "En curso", r.defect, i + 1, s.nodeId, answerText(s), s.expected, s.realNode || s.expected, s.verdict, s.note, s.shots.length])));
+  runs.forEach(r => r.steps.forEach((s, i) => rows.push([r.id, r.treeVersion, r.caseId, r.usuario ? r.usuario.nombre : r.tester, r.usuario ? r.usuario.correo : "", r.canal, r.version, r.ambiente, r.start, r.result || "En curso", r.defect, i + 1, s.nodeId, answerText(s), s.expected, s.realNode || s.expected, s.verdict, s.note, s.shots.length, s.porNombre || "", s.at || ""])));
+  logEvent("CSV exportado", `${runs.length} pruebas`);
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   download(`salvia_pruebas_${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv");
 }
@@ -751,22 +805,31 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal
 /* Limpieza única al instalar esta versión: deja el sistema vacío para diligenciar de nuevo */
 const APP_RESET = "salvia-reset-2026-11-25b";
 async function clearAll() {
-  await DB.close();
-  await new Promise(res => { const r = indexedDB.deleteDatabase("salvia-pruebas-chatbot"); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+  // borra solo las pruebas: usuarios y bitácora se conservan
+  await DB.clear();
   localStorage.removeItem("salvia-tester");
   RUN = null; DRAFT = null;
 }
 
+Auth.load();
 render();
 (async () => {
   if (!localStorage.getItem(APP_RESET)) { await clearAll(); localStorage.setItem(APP_RESET, "1"); }
   // Carga las pruebas registradas que vienen con la app (evidencias), sin duplicarlas
   for (const r of (typeof SEED_RUNS !== "undefined" ? SEED_RUNS : [])) { if (!(await DB.get(r.id))) await DB.put(r); }
   // Reanuda automáticamente la última prueba en curso
-  const open = (await DB.all()).filter(r => r.status === "en curso" && esArbolActual(r)).sort((a, b) => b.start.localeCompare(a.start))[0];
-  if (open) { RUN = open; DRAFT = open.draft || (open.current !== "FIN" ? newDraft(open.current) : null); }
-  render();
+  await afterLogin();
 })();
+
+/* Al ingresar, retoma la última prueba en curso de esa persona */
+async function afterLogin() {
+  if (Auth.user && Auth.can("ejecutar") && !RUN) {
+    const open = (await DB.all()).filter(r => r.status === "en curso" && esArbolActual(r) && r.usuario && r.usuario.correo === Auth.user.correo)
+      .sort((a, b) => b.start.localeCompare(a.start))[0];
+    if (open) { RUN = open; DRAFT = open.draft || (open.current !== "FIN" ? newDraft(open.current) : null); }
+  }
+  render();
+}
 
 /* Celular: cada celda guarda el nombre de su columna para mostrar las tablas como tarjetas */
 (() => {

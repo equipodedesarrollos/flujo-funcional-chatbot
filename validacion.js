@@ -45,13 +45,13 @@ function valCriteria(st) {
 }
 
 function valSections(runs, mode) {
-  const app = mode === "app";
+  const enApp = mode === "app", app = enApp && Auth.can("estado");
   const st = valStats(runs);
   const crit = valCriteria(st);
   const cumplidos = crit.filter(c => c[3]).length;
   const defMap = loadMap(DEF_KEY);
   const hz = hzList();
-  const shown = VAL_FILTER === "Todos" || !app ? hz : hz.filter(h => VAL_FILTER === "Abiertos" ? !["Resuelto", "Aceptado"].includes(h.estado) : h.estado === VAL_FILTER);
+  const shown = VAL_FILTER === "Todos" || !enApp ? hz : hz.filter(h => VAL_FILTER === "Abiertos" ? !["Resuelto", "Aceptado"].includes(h.estado) : h.estado === VAL_FILTER);
   const selEstado = (id, cur, opts, attr) => app
     ? `<select class="vsel" ${attr}="${id}">${opts.map(o => `<option ${o === cur ? "selected" : ""}>${o}</option>`).join("")}</select>`
     : `<span class="pill ${cur === "Resuelto" || cur === "Cerrado" ? "Pasa" : cur === "Parcial" ? "curso" : "Falla"}">${cur}</span>`;
@@ -115,7 +115,7 @@ function valSections(runs, mode) {
       ${VAL.comparacion.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("")}</tbody></table>`,
       "En 9 de los 11 puntos conviene dejar lo del v0.6; en uno se deja lo que ya hace el bot y en otro hay que completar el v0.6."),
     sec("hallazgos", "Hallazgos de la revisión del árbol", `
-      ${app ? `<div class="vfilter">${["Todos", "Abiertos", "Parcial", "Resuelto"].map(f => `<button class="ptab ${VAL_FILTER === f ? "on" : ""}" data-vfilter="${f}">${f}</button>`).join("")}</div>` : ""}
+      ${enApp ? `<div class="vfilter">${["Todos", "Abiertos", "Parcial", "Resuelto"].map(f => `<button class="ptab ${VAL_FILTER === f ? "on" : ""}" data-vfilter="${f}">${f}</button>`).join("")}</div>` : ""}
       <table><thead><tr><th>ID</th><th>Nodo / regla</th><th>Severidad</th><th>Hallazgo</th><th>Recomendación</th><th>Estado</th></tr></thead><tbody>
       ${shown.map(h => `<tr><td><b>${h.id}</b></td><td>${esc(h.nodo)}</td><td><span class="peso ${["Crítica", "Alta"].includes(h.sev) ? "Crítica" : "Moderada"}">${h.sev}</span></td><td>${esc(h.hallazgo)}</td><td>${esc(h.reco)}${h.nota ? `<br><span class="muted small">${esc(h.nota)}</span>` : ""}</td><td>${selEstado(h.id, h.estado, ["Abierto", "Parcial", "Resuelto", "Aceptado"], "data-hz")}</td></tr>`).join("")}</tbody></table>`,
       `${st.hzResueltos} resueltos de ${VAL.hallazgos.length}. ${app ? "Cambie el estado cuando el equipo resuelva o acepte un hallazgo; queda guardado en este navegador." : ""}`),
@@ -140,8 +140,16 @@ async function viewValidacion() {
 
 function bindValidacion() {
   $$("[data-vnav]").forEach(a => a.onclick = (e) => { e.preventDefault(); const el = document.getElementById("v-" + a.dataset.vnav); if (el) window.scrollTo({ top: el.offsetTop - 130, behavior: "smooth" }); });
-  $$("[data-hz]").forEach(s => s.onchange = () => { const m = loadMap(HZ_KEY); m[s.dataset.hz] = s.value; saveMap(HZ_KEY, m); render(); toast("Estado del hallazgo actualizado"); });
-  $$("[data-def]").forEach(s => s.onchange = () => { const m = loadMap(DEF_KEY); m[s.dataset.def] = s.value; saveMap(DEF_KEY, m); render(); toast("Estado del defecto actualizado"); });
+  $$("[data-hz]").forEach(s => s.onchange = async () => {
+    const m = loadMap(HZ_KEY), antes = m[s.dataset.hz] || VAL.hallazgos.find(h => h.id === s.dataset.hz)?.estado;
+    m[s.dataset.hz] = s.value; saveMap(HZ_KEY, m);
+    await logEvent("Estado de hallazgo cambiado", `${s.dataset.hz}: ${antes} → ${s.value}`); render(); toast("Estado del hallazgo actualizado");
+  });
+  $$("[data-def]").forEach(s => s.onchange = async () => {
+    const m = loadMap(DEF_KEY), antes = m[s.dataset.def] || VAL.defectos.find(d => d.id === s.dataset.def)?.estado;
+    m[s.dataset.def] = s.value; saveMap(DEF_KEY, m);
+    await logEvent("Estado de defecto cambiado", `${s.dataset.def}: ${antes} → ${s.value}`); render(); toast("Estado del defecto actualizado");
+  });
   $$("[data-vfilter]").forEach(b => b.onclick = () => { VAL_FILTER = b.dataset.vfilter; const y = window.scrollY; render().then(() => window.scrollTo(0, y)); });
   const rep = $("#val-report"); if (rep) rep.onclick = async () => {
     const runs = await DB.all();
