@@ -7,7 +7,7 @@ const ROLES = {
   "Administrador": "Crea y administra usuarios; puede todo",
   "Coordinación": "Registra pruebas, importa, limpia y crea usuarios Tester y Consulta",
   "Tester": "Registra pruebas y evidencias",
-  "Consulta": "Solo consulta resultados, historial y validación",
+  "Consulta": "Solo ve el reporte de las pruebas funcionales y lo descarga",
 };
 
 /* Administrador inicial: existe en todos los navegadores. La clave se entrega aparte
@@ -43,7 +43,8 @@ const Auth = {
   load() {
     try {
       const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
-      if (s && Date.now() - s.ultimo < SESSION_HORAS * 3600e3) { this.user = s; this.touch(); }
+      // las sesiones sin correo eran del antiguo ingreso «solo consulta», que ya no existe
+      if (s && s.correo && Date.now() - s.ultimo < SESSION_HORAS * 3600e3) { this.user = s; this.touch(); }
       else localStorage.removeItem(SESSION_KEY);
     } catch { this.user = null; }
     return this.user;
@@ -67,6 +68,11 @@ const Auth = {
   },
 
   /* Permisos por rol */
+  // Pestañas que ve cada rol; Consulta solo ve el reporte de las pruebas funcionales
+  vistas() {
+    return this.user?.rol === "Consulta" ? ["validacion"] : ["ejecutar", "validacion", "historial", "cobertura", "seguimiento", "trazabilidad"];
+  },
+
   can(accion, run) {
     const rol = this.user?.rol;
     if (!rol) return false;
@@ -146,8 +152,6 @@ function viewLogin() {
           ${LOGIN_MSG ? `<p class="login-msg full">${esc(LOGIN_MSG)}</p>` : ""}
           <div class="full"><button class="btn primary big" type="submit">Entrar</button></div>
         </form>
-        <div class="login-sep"><span>o</span></div>
-        <button class="btn login-consulta" id="login-consulta">Entrar solo a consultar resultados</button>
         <p class="muted small login-nota"><b>¿No tiene usuario?</b> Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
           Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
       </section>
@@ -181,13 +185,6 @@ function bindLogin() {
     LOGIN_MSG = "";
     Auth.start(u);
     await logEvent("Inicio de sesión", "");
-    afterLogin();
-  };
-  const c = $("#login-consulta");
-  if (c) c.onclick = async () => {
-    LOGIN_MSG = LOGIN_OK = "";
-    Auth.start({ correo: "", nombre: "Consulta", rol: "Consulta" });
-    await logEvent("Inicio de sesión", "Solo consulta");
     afterLogin();
   };
 }

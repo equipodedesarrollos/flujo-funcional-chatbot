@@ -935,3 +935,4 @@ body.sin-sesion { background:
   .login .login-logo { margin-bottom: 22px; }
   .login h2 { font-size: 23px; }
 }
+.tab[hidden] { display: none !important; }
