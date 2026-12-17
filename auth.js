@@ -104,22 +104,37 @@ async function eventosDe(runId) {
 let LOGIN_MSG = "", LOGIN_OK = "";
 
 function viewLogin() {
+  // Pantalla dividida: a la izquierda la presentación de la plataforma, a la derecha el formulario
   return `<div class="login-wrap">
-    <section class="card login" id="login-card">
-      <img src="logo-salvia.png" alt="SALVIA" class="login-logo">
-      <h2>Ingresar</h2>
-      <p class="muted">Cada prueba y cada paso quedan registrados con el nombre de quien los hace, para seguir la trazabilidad.</p>
-      ${LOGIN_OK ? `<p class="login-ok">${esc(LOGIN_OK)}</p>` : ""}
-      <form id="login" class="form" autocomplete="on">
-        <label class="f full">Correo <input name="correo" type="email" required autocomplete="username"></label>
-        <label class="f full">Clave <input name="clave" type="password" minlength="4" required autocomplete="current-password"></label>
-        ${LOGIN_MSG ? `<p class="login-msg full">${esc(LOGIN_MSG)}</p>` : ""}
-        <div class="full"><button class="btn primary big" type="submit">Entrar</button></div>
-      </form>
-      <button class="link login-consulta" id="login-consulta">Entrar solo a consultar resultados</button>
-      <p class="muted small login-nota">¿No tiene usuario? Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
-        Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
-    </section>
+    <div class="login-split">
+      <aside class="login-marca">
+        <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
+        <h2>Pruebas funcionales del chatbot SALVIA</h2>
+        <p class="lm-txt">Aquí se ejecutan y documentan las pruebas del bot en WhatsApp y chat web, siguiendo el árbol de decisión vigente.</p>
+        <ol class="lm-pasos">
+          <li><b>Ejecute</b><span>Recorra el árbol nodo por nodo mientras conversa con el bot.</span></li>
+          <li><b>Evidencie</b><span>Marque si cumple y adjunte el pantallazo de cada paso.</span></li>
+          <li><b>Haga seguimiento</b><span>Consulte métricas, hallazgos y la bitácora de cada persona.</span></li>
+        </ol>
+        <p class="lm-ver">${esc(typeof TREE_LABEL !== "undefined" ? TREE_LABEL : "")}</p>
+      </aside>
+      <section class="login" id="login-card">
+        <img src="logo-salvia.png" alt="SALVIA" class="login-logo">
+        <h2>Ingresar</h2>
+        <p class="muted">Use el correo y la clave que le asignó el administrador.</p>
+        ${LOGIN_OK ? `<p class="login-ok">${esc(LOGIN_OK)}</p>` : ""}
+        <form id="login" class="form" autocomplete="on">
+          <label class="f full">Correo <input name="correo" type="email" required autocomplete="username" placeholder="nombre@entidad.gov.co"></label>
+          <label class="f full">Clave <input name="clave" type="password" minlength="4" required autocomplete="current-password" placeholder="Su clave"></label>
+          ${LOGIN_MSG ? `<p class="login-msg full">${esc(LOGIN_MSG)}</p>` : ""}
+          <div class="full"><button class="btn primary big" type="submit">Entrar</button></div>
+        </form>
+        <div class="login-sep"><span>o</span></div>
+        <button class="btn login-consulta" id="login-consulta">Entrar solo a consultar resultados</button>
+        <p class="muted small login-nota">¿No tiene usuario? Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
+          Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
+      </section>
+    </div>
   </div>`;
 }
 

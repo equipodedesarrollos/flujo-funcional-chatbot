@@ -144,6 +144,7 @@ async function render() {
   if (VIEW === "validacion") bindValidacion();
   if (VIEW === "trazabilidad") bindTrazabilidad();
   if (VIEW === "seguimiento") bindSeguimiento();
+  const tabAct = $(".tab.active"); if (tabAct) { const nav = tabAct.parentElement; if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = tabAct.offsetLeft - (nav.clientWidth - tabAct.offsetWidth) / 2; }
   const chipCur = $(".rb-chips .cur"); if (chipCur) { const box = chipCur.parentElement; box.scrollLeft = chipCur.offsetLeft - box.clientWidth / 2; }
   if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "Na") : RUN.current); }
 }
@@ -285,7 +286,7 @@ function runBar(finished) {
         ${flags.map(f => `<span class="flag">${FLAG_LABELS[f] || f}</span>`).join("")}</div>
       <div class="rb-chips">${chips.map((id, i) => `${i ? "<i>›</i>" : ""}<span class="pc ${!finished && id === RUN.current ? "cur" : visited[id] || ""}">${id}</span>`).join("")}</div>
     </div>
-    <div class="rb-k" title="Pasos que cumplen, que no cumplen y pantallazos"><span class="ok">${st.ok} ✓</span><span class="ko">${st.ko} ✗</span><span>${st.shots} 📎</span></div>
+    <div class="rb-k" >${conteos(st)}</div>
     <button class="btn small rb-new" id="new-run">+ Nueva</button>
   </div>
   <div id="case-detail" class="${RUN._showCase ? "" : "hidden"}">${caseBox(c)}</div>`;
@@ -344,8 +345,8 @@ function viewRun() {
       <div class="stepblock">
         <div class="section-title"><span>2</span>¿El bot cumple?</div>
         <div class="verdict">
-          <button class="vbtn ok ${d.verdict === "Cumple" ? "sel" : ""}" data-v="Cumple">✓ Cumple</button>
-          <button class="vbtn ko ${d.verdict === "No cumple" ? "sel" : ""}" data-v="No cumple">✗ No cumple</button>
+          <button class="vbtn ok ${d.verdict === "Cumple" ? "sel" : ""}" data-v="Cumple">Cumple</button>
+          <button class="vbtn ko ${d.verdict === "No cumple" ? "sel" : ""}" data-v="No cumple">No cumple</button>
         </div>
         ${d.verdict === "No cumple" ? `
           <div class="form" style="margin-top:10px">
@@ -357,7 +358,7 @@ function viewRun() {
       <div class="stepblock">
         <div class="section-title"><span>3</span>Evidencia</div>
         <div class="evid" id="dropzone">
-          <button class="btn primary" id="btn-attach">📎 Adjuntar pantallazo</button>
+          <button class="btn primary" id="btn-attach">Adjuntar pantallazo</button>
           <input type="file" id="file" accept="image/*" multiple hidden>
           <div class="muted small">o pegue con Ctrl + V / arrastre la imagen aquí</div>
           ${d.shots.length ? `<div class="thumbs">${d.shots.map((s, i) => `<div class="thumb"><img src="${s.data}" data-full="${i}" alt="Pantallazo ${i + 1}"><button data-del="${i}" title="Quitar">×</button></div>`).join("")}</div>` : ""}
@@ -443,7 +444,7 @@ function viewFinish() {
         <label class="f full">Conclusión <textarea id="final-note">${esc(RUN.finalNote || "")}</textarea></label>
       </div>
       <div class="evid" id="dropzone">
-        <button class="btn primary" id="btn-attach">📎 Adjuntar pantallazo final</button>
+        <button class="btn primary" id="btn-attach">Adjuntar pantallazo final</button>
         <input type="file" id="file" accept="image/*" multiple hidden>
         ${(RUN.finalShots || []).length ? `<div class="thumbs">${RUN.finalShots.map((s, i) => `<div class="thumb"><img src="${s.data}" data-full="${i}"><button data-del="${i}">×</button></div>`).join("")}</div>` : ""}
       </div>
@@ -476,22 +477,22 @@ async function viewHistory() {
       ${Auth.can("admin") ? `<label class="btn small">Importar respaldo<input type="file" id="imp-json" accept=".json" hidden></label>
       <button class="btn small danger" id="clear-all">Limpiar todo</button>` : ""}
     </div>
-    <table>
-      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>✓ / ✗</th><th>📎</th><th>Resultado</th><th></th></tr></thead>
+    <table class="hist">
+      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>Cumple / No</th><th>Pantallazos</th><th>Resultado</th><th></th></tr></thead>
       <tbody>
         ${runs.map(r => { const s = runStats(r); return `<tr>
-          <td>${fmtDate(r.start)}</td>
+          <td class="h-fecha">${(() => { const d = new Date(r.start); return `<b>${d.getDate()} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]} ${d.getFullYear()}</b><span>${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>`; })()}</td>
           <td><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "—")}</span></td>
           <td>${r.caseId || "<span class='muted'>libre</span>"}</td>
           <td>${esc(r.usuario ? r.usuario.nombre : r.tester)}${r.usuario ? `<br><span class="muted small">${esc(r.usuario.rol)}</span>` : ""}</td><td>${esc(r.canal)}</td>
-          <td>${r.steps.map(x => x.nodeId).join(" › ")}</td>
-          <td>${s.ok} / ${s.ko}</td><td>${s.shots}</td>
+          <td><div class="h-ruta">${r.steps.slice(0, 6).map(x => `<span class="${x.verdict === "No cumple" ? "ko" : x.verdict === "Cumple" ? "ok" : ""}">${x.nodeId}</span>`).join("")}${r.steps.length > 6 ? `<span class="mas">+${r.steps.length - 6}</span>` : ""}</div></td>
+          <td class="h-num"><span class="ok">${s.ok}</span> / <span class="ko">${s.ko}</span></td><td class="h-num">${s.shots}</td>
           <td>${r.status === "en curso" ? `<span class="pill curso">En curso</span>` : `<span class="pill ${r.result}">${r.result}</span>`}</td>
-          <td class="row">
+          <td class="h-acts">
             ${r.status === "en curso" && esArbolActual(r) && Auth.can("ejecutar") && (Auth.can("admin") || (r.usuario && r.usuario.correo === Auth.user.correo)) ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
             <button class="btn small" data-detail="${r.id}">Ver</button>
             ${Auth.can("exportar") ? `<button class="btn small" data-report="${r.id}">Informe</button>` : ""}
-            ${Auth.can("eliminar", r) ? `<button class="btn small danger" data-delete="${r.id}">Eliminar</button>` : ""}
+            ${Auth.can("eliminar", r) ? `<button class="btn small danger icono" data-delete="${r.id}" title="Eliminar esta prueba" aria-label="Eliminar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>` : ""}
           </td></tr>`; }).join("")}
       </tbody>
     </table>
@@ -530,7 +531,7 @@ async function viewCoverage() {
     <section class="card">
       <h3>Nodos del árbol</h3>
       <p class="muted">Verde: recorrido y cumple · Rojo: al menos un «No cumple» · Blanco: sin recorrer.</p>
-      <div class="nodegrid">${NODE_ORDER.map(id => { const v = visits[id]; return `<div class="nodechip ${v.ko ? "ko" : v.n ? "ok" : ""}"><b>${id}</b>${esc(NODES[id].nombre)}<div class="muted">${v.n} visitas${v.ko ? ` · ${v.ko} ✗` : ""}</div></div>`; }).join("")}</div>
+      <div class="nodegrid">${NODE_ORDER.map(id => { const v = visits[id]; return `<div class="nodechip ${v.ko ? "ko" : v.n ? "ok" : ""}" title="${esc(NODES[id].nombre)}"><div class="nc-top"><b>${id}</b><span class="nc-n">${v.n ? `${v.n} visita${v.n === 1 ? "" : "s"}` : "sin recorrer"}${v.ko ? ` · ${v.ko} no cumple` : ""}</span></div><span class="nc-name">${esc(NODES[id].nombre)}</span><small>${esc(stageName(id) || "")}</small></div>`; }).join("")}</div>
     </section>
     <section class="card">
       <h3>Casos por módulo</h3>
