@@ -486,3 +486,8 @@ tbody tr:hover { background: var(--lila-3); }
   table:not(.keep) td:has(> .btn)::before { display: none; }
   table:not(.keep) td > .btn { flex: 1 1 0; margin: 0 !important; }
 }
+
+/* Versión del árbol con que se hizo cada prueba */
+.ver { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ver.actual { background: var(--lila-3); color: var(--morado); }
+.ver.anterior { background: #eee9f0; color: #6d6472; }

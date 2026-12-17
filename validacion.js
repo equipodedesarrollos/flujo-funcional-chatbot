@@ -57,14 +57,14 @@ function valSections(runs, mode) {
     : `<span class="pill ${cur === "Resuelto" || cur === "Cerrado" ? "Pasa" : cur === "Parcial" ? "curso" : "Falla"}">${cur}</span>`;
 
   const evid = runs.length ? runs.sort((a, b) => a.start.localeCompare(b.start)).map(r => {
-    const c = CASES.find(x => x.id === r.caseId);
+    const c = findCase(r.caseId);
     const rows = r.steps.map((s, i) => ({ ...s, n: i + 1 }));
     if (r.draft && r.status === "en curso") rows.push({ ...r.draft, n: r.steps.length + 1, borrador: true });
     return `<div class="vrun">
       <div class="vrun-head"><b>${r.caseId || "Recorrido libre"}</b>${c ? ` · ${esc(c.pasos)}` : ""}
         <span class="muted small">${esc(r.canal)} · ${esc(r.tester || "")} · ${fmtDate(r.start)} · ${r.status === "en curso" ? "en curso" : "resultado: " + esc(r.result || "")}</span></div>
       <table><thead><tr><th>Paso</th><th>Nodo</th><th>Respuesta</th><th>Resultado</th><th>Observación</th><th>Evidencia</th></tr></thead><tbody>
-      ${rows.map(s => `<tr><td>${s.n}</td><td><b>${s.nodeId}</b><br><span class="muted small">${esc(NODES[s.nodeId]?.nombre || "")}</span></td>
+      ${rows.map(s => `<tr><td>${s.n}</td><td><b>${s.nodeId}</b><br><span class="muted small">${esc(nodeName(s.nodeId, r.treeVersion))}</span></td>
         <td>${esc(answerText(s))}</td>
         <td>${s.borrador ? `<span class="pill curso">En curso</span>` : `<span class="pill ${s.verdict === "Cumple" ? "Pasa" : "Falla"}">${s.verdict}</span>`}</td>
         <td>${esc(s.note || "")}</td>

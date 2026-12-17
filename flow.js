@@ -1,17 +1,17 @@
 /* Etapas del ciclo del árbol y ruta de ejecución paso a paso. */
 
+const RAMAS = ["V01", "V02", "V02a", "V03", "V04", "V05", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T08a", "T09",
+  "F01", "F02", "F02a", "F03", "F04", "F05", "F06", "F07", "M01", "M02", "M02a", "M03", "M04", "M05"];
 const STAGES = [
-  { n: 1, label: "Inicio y seguridad", nodes: ["N0", "N1", "N1a", "N1b", "N1c", "N1d"] },
-  { n: 2, label: "Autorización", nodes: ["N2", "R0", "R0a"] },
-  { n: 3, label: "Sujeto de atención", nodes: ["N3", "N3a", "T1", "M1", "F1", "HM1", "I1", "I1a"] },
-  { n: 4, label: "Caracterización", nodes: ["N4", "N5", "N5a", "R1", "N6", "N6a", "N7", "N8", "N8a"] },
-  { n: 5, label: "Pretamizaje", nodes: ["P1"] },
-  { n: 6, label: "Enfoque y necesidad", nodes: ["N9", "N9a", "N10", "R2"] },
-  { n: 7, label: "Atención humana", nodes: ["H2", "H3", "HD", "HG"] },
-  { n: 8, label: "Cierre", nodes: ["N11", "N11a"] },
-  { n: 9, label: "Seguimiento", nodes: ["S1"] },
+  { n: 1, label: "Inicio y seguridad", nodes: ["Na", "N1"] },
+  { n: 2, label: "Autorización", nodes: ["N2", "FINa"] },
+  { n: 3, label: "Perfil y ajustes", nodes: ["N3", "N3a"] },
+  { n: 4, label: "Reporte del perfil", nodes: RAMAS },
+  { n: 5, label: "Confirmación", nodes: ["N0"] },
+  { n: 6, label: "Atención humana", nodes: ["HD", "HG"] },
+  { n: 7, label: "Cierre", nodes: ["N11", "N11a", "FINb"] },
 ];
-const CRITICAL = { label: "Ruta crítica", nodes: ["E1", "E2", "H1", "AR1", "AR2", "AR3", "X1"] };
+const CRITICAL = { label: "Ruta crítica", nodes: ["E0", "E0a", "E1", "RC1", "RC1t", "RC2", "RC4", "RC4a", "RC4b", "RC5", "X1"] };
 
 function stageOf(id) {
   if (CRITICAL.nodes.includes(id)) return "C";
@@ -33,7 +33,7 @@ function cycleBar(currentId, steps = []) {
   return `<div class="cycle">
     <ol>${chips}</ol>
     <div class="crit ${cur === "C" ? "cur" : done.has("C") ? "done" : ""}">⚠ Ruta crítica</div>
-    <div class="loop" title="En seguimiento, si el riesgo aumenta, el ciclo vuelve a la Alerta Inminente (E1)">↺</div>
+    <div class="loop" title="En N11a, si la persona quiere hacer otro reporte, el ciclo vuelve a N1">↺</div>
   </div>`;
 }
 
@@ -41,8 +41,13 @@ function cycleBar(currentId, steps = []) {
 function nextOptions(id) {
   const n = NODES[id];
   if (!n) return [];
-  if (n.opts && !n.multi) return n.opts.map(o => ({ label: o.label, to: o.to }));
   if (n.rutaTexto) return n.rutaTexto.split(" · ").map(t => { const [label, to] = t.split(" → "); return { label: to ? label : "", to: (to || label).trim() }; });
+  if (n.opts) {
+    // varias opciones pueden ir al mismo nodo; se agrupan para no repetir destinos
+    const by = {};
+    n.opts.forEach(o => (by[o.to] = by[o.to] || []).push(o.label));
+    return Object.entries(by).map(([to, labels]) => ({ label: labels.length > 2 ? labels.length + " opciones" : labels.join(" / "), to }));
+  }
   return [];
 }
 
@@ -58,7 +63,7 @@ function caseRouteList(c) {
   run: ejecución; opts: { draft, expected, finished }
 */
 function routeTimeline(run, opts = {}) {
-  const c = CASES.find(x => x.id === run.caseId);
+  const c = findCase(run.caseId);
   const plan = caseRouteList(c);
   const visited = {};
   run.steps.forEach(s => visited[s.nodeId] = visited[s.nodeId] === "ko" || s.verdict === "No cumple" ? "ko" : "ok");
@@ -73,14 +78,14 @@ function routeTimeline(run, opts = {}) {
     </div>` : "";
 
   const stepsHtml = run.steps.map((s, i) => {
-    const n = NODES[s.nodeId], ok = s.verdict === "Cumple";
+    const ok = s.verdict === "Cumple";
     const desvio = s.realNode && s.realNode !== s.expected;
     return `<li class="tl ${ok ? "ok" : "ko"}">
       <div class="tl-dot">${ok ? "✓" : "✗"}</div>
       <div class="tl-body">
-        <div class="tl-top"><span class="tl-n">Paso ${i + 1}</span><b>${s.nodeId}</b> ${esc(n?.nombre || "")}<span class="tl-stage">${esc(stageName(s.nodeId))}</span><span class="tl-time">${new Date(s.at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}</span></div>
+        <div class="tl-top"><span class="tl-n">Paso ${i + 1}</span><b>${s.nodeId}</b> ${esc(nodeName(s.nodeId, run.treeVersion))}<span class="tl-stage">${esc(stageName(s.nodeId))}</span><span class="tl-time">${new Date(s.at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })}</span></div>
         <div class="tl-ans">${esc(answerText(s))}</div>
-        <div class="tl-go ${desvio ? "bad" : ""}">${desvio ? `Debía ir a <b>${s.expected}</b> y el bot fue a <b>${s.realNode}</b>` : `→ ${esc(nodeLabel(s.nextUsed))}`}</div>
+        <div class="tl-go ${desvio ? "bad" : ""}">${desvio ? `Debía ir a <b>${s.expected}</b> y el bot fue a <b>${s.realNode}</b>` : `→ ${esc(nodeLabel(s.nextUsed, run.treeVersion))}`}</div>
         ${s.note ? `<div class="tl-note">${esc(s.note)}</div>` : ""}
         ${s.shots.length ? `<div class="tl-shots">${s.shots.map(sh => `<img src="${sh.data}" data-zoom alt="Pantallazo">`).join("")}</div>` : ""}
       </div>

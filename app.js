@@ -12,7 +12,9 @@ const FLAG_LABELS = {
   modoSilencioso: "Modo silencioso", psicosocial: "Equipo psicosocial", sinDatos: "Sin autorización de datos",
   tercero: "Modo tercero", prioridad1: "Prioridad 1 (VS 72 h)", incumplio: "Incumplió medidas",
   medidasEmergencia: "Medidas de emergencia",
+  victima: "Perfil: víctima", familiar: "Perfil: familiar", hombre: "Perfil: hombre",
 };
+FLAG_LABELS.tercero = "Perfil: tercero";
 
 let VIEW = ["ejecutar", "validacion", "historial", "cobertura"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
 let RUN = null;        // ejecución en curso
@@ -27,7 +29,7 @@ function toast(msg) {
 function modal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); }
 function closeModal() { $("#modal").classList.add("hidden"); }
 function showImage(src) { modal(`<img class="full" src="${src}" alt="Pantallazo">`); }
-/* En la versión web (dentro del visor de claude.ai) no hay descargas ni diálogos del navegador: se usan diálogos propios */
+/* Cuando la app se abre dentro de un visor embebido (iframe) no hay descargas ni diálogos del navegador: se usan diálogos propios */
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 function ask(msg) {
   return new Promise(res => {
@@ -56,7 +58,7 @@ function download(name, content, type) {
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-function nodeLabel(id) { return id === "FIN" ? "FIN" : `${id} · ${NODES[id]?.nombre ?? ""}`; }
+function nodeLabel(id, ver) { return id === "FIN" ? "FIN" : `${id} · ${nodeName(id, ver)}`; }
 
 /* Reduce el pantallazo a máx. 1600 px y JPEG para que el almacenamiento no crezca demasiado */
 function compressImage(file) {
@@ -131,7 +133,7 @@ async function render() {
   $$("[data-zoom]").forEach(i => i.onclick = () => showImage(i.src));
   bindPanel();
   if (VIEW === "validacion") bindValidacion();
-  if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "N0") : RUN.current); }
+  if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "Na") : RUN.current); }
 }
 
 function bindPanel() {
@@ -159,7 +161,7 @@ function viewSetup() {
   const last = JSON.parse(localStorage.getItem("salvia-tester") || "{}");
   const mods = [...new Set(CASES.map(c => c.modulo))];
   const caseOpts = mods.map(m => `<optgroup label="${esc(m)}">${CASES.filter(c => c.modulo === m).map(c => `<option value="${c.id}">${c.id} · ${esc(c.pasos.slice(0, 80))}</option>`).join("")}</optgroup>`).join("");
-  const nodeOpts = NODE_ORDER.map(id => `<option value="${id}" ${id === "N0" ? "selected" : ""}>${esc(nodeLabel(id))}</option>`).join("");
+  const nodeOpts = NODE_ORDER.map(id => `<option value="${id}" ${id === "Na" ? "selected" : ""}>${esc(nodeLabel(id))}</option>`).join("");
   return `
   ${cycleBar(null, [])}
   <div class="run-grid">
@@ -192,7 +194,7 @@ function viewSetup() {
 
 function setupSide(c) {
   const plan = caseRouteList(c);
-  const first = plan[0] || "N0";
+  const first = plan[0] || "Na";
   return `<section class="card mapcard setup-map">
       <div class="map-head">
         <h3>Ciclo del árbol</h3>
@@ -228,7 +230,7 @@ function caseBox(c) {
 }
 
 function statusBar() {
-  const st = runStats(RUN), c = CASES.find(x => x.id === RUN.caseId);
+  const st = runStats(RUN), c = findCase(RUN.caseId);
   const flags = Object.keys(RUN.flags).filter(f => f !== "prioridad1");
   return `<div class="statusbar">
     <div class="sb-case"><span class="muted">Caso</span><b>${c ? c.id : "Libre"}</b>${c ? `<button class="link" id="toggle-case">ver detalle</button>` : ""}</div>
@@ -248,7 +250,7 @@ function viewRun() {
   const node = NODES[RUN.current];
   const d = DRAFT;
   const exp = expectedNext(RUN.current, d, RUN);
-  const c = CASES.find(x => x.id === RUN.caseId);
+  const c = findCase(RUN.caseId);
 
   let answerHtml = "";
   if (node.questions) {
@@ -265,7 +267,7 @@ function viewRun() {
   } else {
     answerHtml = `<div class="opts">${node.opts.map(o => {
       const sel = d.selected.includes(o.label);
-      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}">${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${o.to}</small>`}</button>`;
+      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}">${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
     }).join("")}</div>
     ${node.multi ? `<p class="muted small">Puede elegir varias · ${esc(node.rutaTexto)}</p>` : ""}`;
   }
@@ -288,7 +290,7 @@ function viewRun() {
       <div class="stepblock">
         <div class="section-title"><span>1</span>¿Qué respondió en el chatbot?</div>
         ${answerHtml}
-        <details class="rules-d" ${d.rule ? "open" : ""}><summary>Usar una regla global (SALIR, riesgo, desaparición…)</summary>
+        <details class="rules-d" ${d.rule ? "open" : ""}><summary>Usar una regla global (SALIR, burla o acoso, señales de riesgo)</summary>
           <div class="rules">${GLOBAL_RULES.map(r => `<button class="rule ${d.rule === r.id ? "sel" : ""}" data-rule="${r.id}" title="${esc(r.desc)}">${esc(r.label)} <small>→ ${r.to}</small></button>`).join("")}</div>
         </details>
         <div class="expected ${exp ? "" : "pending"}"><span>Según el árbol, el bot debe ir a</span><b>${exp ? esc(nodeLabel(exp)) : "—"}</b></div>
@@ -337,7 +339,8 @@ function viewRun() {
 /* Pruebas, comentarios, recorridos, defectos y hallazgos que tocan un nodo */
 function nodeHistory(id) {
   const prev = [];
-  ALL_RUNS.forEach(r => r.steps.forEach((s, i) => { if (s.nodeId === id && !(RUN && r.id === RUN.id && i >= RUN.steps.length)) prev.push({ ...s, run: r, n: i + 1 }); }));
+  // solo pruebas del árbol vigente: los IDs del árbol anterior significan otra cosa
+  ALL_RUNS.filter(esArbolActual).forEach(r => r.steps.forEach((s, i) => { if (s.nodeId === id && !(RUN && r.id === RUN.id && i >= RUN.steps.length)) prev.push({ ...s, run: r, n: i + 1 }); }));
   const recs = (typeof VAL !== "undefined" ? VAL.recorridos : []).filter(r => r.obtenido.split(" > ").includes(id));
   const defs = (typeof VAL !== "undefined" ? VAL.defectos : []).filter(d => d.nodo.split(/[ ,→]+/).includes(id));
   const hzs = (typeof VAL !== "undefined" ? VAL.hallazgos : []).filter(h => (h.nodo.match(/\b[A-Z]+\d+[a-z]?\b/g) || []).includes(id));
@@ -362,7 +365,7 @@ function generateNote() {
   const ans = d.rule ? `la regla global «${GLOBAL_RULES.find(r => r.id === d.rule).label}»` : `«${answerText(d)}»`;
   const dest = exp ? `${exp}${NODES[exp] ? ` (${NODES[exp].nombre})` : ""}` : "el siguiente nodo";
   if (!exp) return "Pendiente: marque la respuesta usada en el chatbot para generar el comentario.";
-  if (d.verdict === "Cumple") return `El bot mostró el mensaje de ${RUN.current} (${node.nombre}) y, con ${ans}, pasó a ${dest}, como indica el proceso v0.6. El dato «${node.datos}» debe quedar guardado.`;
+  if (d.verdict === "Cumple") return `El bot mostró el mensaje de ${RUN.current} (${node.nombre}) y, con ${ans}, pasó a ${dest}, como indica el árbol ${TREE_VERSION}. El dato «${node.datos}» debe quedar guardado.`;
   if (d.verdict === "No cumple") {
     const real = d.realNode ? `y fue a ${d.realNode}${NODES[d.realNode] ? ` (${NODES[d.realNode].nombre})` : ""}` : "y no avanzó (sin respuesta o con un mensaje distinto)";
     return `No cumple: con ${ans} el bot debía ir a ${dest} ${real}. Revisar el mensaje y la regla de ${RUN.current}: «${node.regla}».`;
@@ -375,7 +378,7 @@ function viewFinish() {
   const st = runStats(RUN);
   const auto = st.ko ? "Falla" : "Pasa";
   if (!RUN.result) RUN.result = auto;
-  const c = CASES.find(x => x.id === RUN.caseId);
+  const c = findCase(RUN.caseId);
   return `
   ${cycleBar("FIN", RUN.steps)}
   ${statusBar()}
@@ -427,17 +430,18 @@ async function viewHistory() {
       <button class="btn small danger" id="clear-all">Limpiar todo</button>
     </div>
     <table>
-      <thead><tr><th>Fecha</th><th>Caso</th><th>Tester</th><th>Canal</th><th>Pasos</th><th>✓ / ✗</th><th>📎</th><th>Resultado</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Tester</th><th>Canal</th><th>Pasos</th><th>✓ / ✗</th><th>📎</th><th>Resultado</th><th></th></tr></thead>
       <tbody>
         ${runs.map(r => { const s = runStats(r); return `<tr>
           <td>${fmtDate(r.start)}</td>
+          <td><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "—")}</span></td>
           <td>${r.caseId || "<span class='muted'>libre</span>"}</td>
           <td>${esc(r.tester)}</td><td>${esc(r.canal)}</td>
           <td>${r.steps.map(x => x.nodeId).join(" › ")}</td>
           <td>${s.ok} / ${s.ko}</td><td>${s.shots}</td>
           <td>${r.status === "en curso" ? `<span class="pill curso">En curso</span>` : `<span class="pill ${r.result}">${r.result}</span>`}</td>
           <td class="row">
-            ${r.status === "en curso" ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
+            ${r.status === "en curso" && esArbolActual(r) ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
             <button class="btn small" data-detail="${r.id}">Ver</button>
             <button class="btn small" data-report="${r.id}">Informe</button>
             <button class="btn small danger" data-delete="${r.id}">Eliminar</button>
@@ -449,7 +453,9 @@ async function viewHistory() {
 
 /* --- cobertura */
 async function viewCoverage() {
-  const runs = await DB.all();
+  const todas = await DB.all();
+  const runs = todas.filter(esArbolActual);
+  const anteriores = todas.length - runs.length;
   const visits = {};
   NODE_ORDER.forEach(id => visits[id] = { n: 0, ko: 0 });
   runs.forEach(r => r.steps.forEach(s => { visits[s.nodeId].n++; if (s.verdict === "No cumple") visits[s.nodeId].ko++; }));
@@ -464,7 +470,8 @@ async function viewCoverage() {
   return `
   <div class="stack">
     <section class="card">
-      <h2>Cobertura</h2>
+      <h2>Cobertura del ${TREE_LABEL}</h2>
+      ${anteriores ? `<p class="muted">${anteriores} prueba${anteriores === 1 ? "" : "s"} del árbol anterior (v0.6) se conservan en el Historial y no cuentan aquí: los nodos cambiaron.</p>` : ""}
       <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="kpi"><b>${covered}/${NODE_ORDER.length}</b><span>Nodos recorridos</span></div>
         <div class="kpi"><b>${ejec}/${CASES.length}</b><span>Casos ejecutados</span></div>
@@ -531,7 +538,7 @@ function bindView() {
       const c = CASES.find(c => c.id === sel.value);
       $("#case-preview").innerHTML = caseBox(c);
       $("#setup-side").innerHTML = setupSide(c);
-      bindPanel(); scrollFlowTo(caseRouteList(c)[0] || "N0");
+      bindPanel(); scrollFlowTo(caseRouteList(c)[0] || "Na");
     };
     sel.onchange = () => {
       showCase();
@@ -674,7 +681,7 @@ function bindView() {
 function stepsTable(r, forReport) {
   return `<table><thead><tr><th>#</th><th>Nodo</th><th>Respuesta</th><th>Esperado</th><th>Real</th><th>Resultado</th><th>Observaciones</th><th>Pantallazos</th></tr></thead><tbody>
   ${r.steps.map((s, i) => `<tr>
-    <td>${i + 1}</td><td><b>${s.nodeId}</b><br><span class="muted">${esc(NODES[s.nodeId]?.nombre)}</span></td>
+    <td>${i + 1}</td><td><b>${s.nodeId}</b><br><span class="muted">${esc(nodeName(s.nodeId, r.treeVersion))}</span></td>
     <td>${esc(answerText(s))}</td><td>${s.expected}</td><td>${s.realNode || s.expected}</td>
     <td><span class="pill ${s.verdict === "Cumple" ? "Pasa" : "Falla"}">${s.verdict}</span></td>
     <td>${esc(s.note)}</td>
@@ -683,7 +690,7 @@ function stepsTable(r, forReport) {
 }
 
 function runHeader(r) {
-  const s = runStats(r); const c = CASES.find(x => x.id === r.caseId);
+  const s = runStats(r); const c = findCase(r.caseId);
   return `<p><b>Caso:</b> ${c ? `${c.id} – ${esc(c.pasos)}` : "Recorrido libre"}<br>
   ${c ? `<b>Resultado esperado del caso:</b> ${esc(c.esperado)}<br>` : ""}
   <b>Tester:</b> ${esc(r.tester)} · <b>Canal:</b> ${esc(r.canal)} · <b>Versión bot:</b> ${esc(r.version || "—")} · <b>Ambiente:</b> ${esc(r.ambiente || "—")}${r.hora ? ` · <b>Hora simulada:</b> ${r.hora}` : ""}<br>
@@ -756,7 +763,7 @@ render();
   // Carga las pruebas registradas que vienen con la app (evidencias), sin duplicarlas
   for (const r of (typeof SEED_RUNS !== "undefined" ? SEED_RUNS : [])) { if (!(await DB.get(r.id))) await DB.put(r); }
   // Reanuda automáticamente la última prueba en curso
-  const open = (await DB.all()).filter(r => r.status === "en curso").sort((a, b) => b.start.localeCompare(a.start))[0];
+  const open = (await DB.all()).filter(r => r.status === "en curso" && esArbolActual(r)).sort((a, b) => b.start.localeCompare(a.start))[0];
   if (open) { RUN = open; DRAFT = open.draft || (open.current !== "FIN" ? newDraft(open.current) : null); }
   render();
 })();

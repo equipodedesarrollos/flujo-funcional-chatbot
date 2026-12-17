@@ -166,7 +166,7 @@ function scrollFlowTo(id) {
 function sidePanel(run, opts = {}) {
   const mode = localStorage.getItem("salvia-panel") || "diagrama";
   const st = runStats(run);
-  const c = CASES.find(x => x.id === run.caseId);
+  const c = findCase(run.caseId);
   const vis = runVisual(run);
   const route = new Set(caseRouteList(c));
   const tabs = `<div class="ptabs">
