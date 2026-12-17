@@ -35,9 +35,9 @@ function ask(msg) {
   return new Promise(res => {
     const d = document.createElement("div");
     d.className = "modal"; d.style.zIndex = 80;
-    d.innerHTML = `<div class="modal-box" style="max-width:460px"><p style="margin:0 0 18px;font-size:16px"></p>
+    d.innerHTML = `<div class="modal-box ask-box"><p class="ask-kicker">Confirmar</p><p class="ask-msg"></p>
       <div class="row"><span class="spacer"></span><button class="btn" data-a="0">Cancelar</button><button class="btn primary" data-a="1">Aceptar</button></div></div>`;
-    d.querySelector("p").textContent = msg;
+    d.querySelector(".ask-msg").textContent = msg;
     d.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { d.remove(); res(b.dataset.a === "1"); });
     document.body.appendChild(d); d.querySelector('[data-a="1"]').focus();
   });
@@ -329,6 +329,7 @@ function viewRun() {
       <div class="node-head">
         <span class="node-id">${RUN.current}</span>
         <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · ${esc(stageName(RUN.current))}</div></div>
+        <span class="atajos" title="Atajos de teclado: 1 a 9 elige la respuesta, C marca cumple, N marca no cumple y Enter guarda">Atajos <kbd>1–9</kbd> <kbd>C</kbd> <kbd>N</kbd> <kbd>Enter</kbd></span>
       </div>
       <div class="bubble"><span class="bubble-lbl">El bot debe decir</span>${esc(node.msg)}</div>
       <details class="meta-d"><summary>Regla y dato a verificar</summary>
@@ -365,7 +366,7 @@ function viewRun() {
           <div class="muted small">o pegue con Ctrl + V / arrastre la imagen aquí</div>
           ${d.shots.length ? `<div class="thumbs">${d.shots.map((s, i) => `<div class="thumb"><img src="${s.data}" data-full="${i}" alt="Pantallazo ${i + 1}"><button data-del="${i}" title="Quitar">×</button></div>`).join("")}</div>` : ""}
         </div>
-        <div class="note-row"><button class="btn small" id="gen-note" type="button">✎ Generar comentario</button><span class="muted small">Redacta la observación según la respuesta, el resultado y el destino; puede editarla.</span></div>
+        <div class="note-row"><button class="btn small" id="gen-note" type="button">Generar comentario</button><span class="muted small">Redacta la observación según la respuesta, el resultado y el destino; puede editarla.</span></div>
         <textarea id="note" placeholder="Observaciones: qué se vio, diferencias con el árbol, textos incorrectos…">${esc(d.note)}</textarea>
       </div>
 
@@ -374,10 +375,9 @@ function viewRun() {
       </div>
 
       <div class="actions sticky-actions">
-        <button class="btn ghost" id="btn-undo" ${RUN.steps.length ? "" : "disabled"}>↶ Deshacer</button>
+        <button class="btn ghost" id="btn-undo" ${RUN.steps.length ? "" : "disabled"}>Deshacer</button>
         <button class="btn ghost danger" id="btn-end">Terminar aquí</button>
         <span class="spacer"></span>
-        <span class="kbd-hint" title="Atajos de teclado"><kbd>1</kbd>–<kbd>9</kbd> respuesta · <kbd>C</kbd> cumple · <kbd>N</kbd> no cumple · <kbd>Enter</kbd> guardar</span>
         <button class="btn primary big" id="btn-next">Guardar y continuar →</button>
       </div>
     </section>
@@ -434,8 +434,10 @@ function viewFinish() {
   ${runBar(true)}
   <div class="run-grid">
     <section class="card step stack">
-      <div class="done-head ${auto}"><div class="big-ico">${auto === "Pasa" ? "✓" : "✗"}</div>
-        <div><h2>Fin del recorrido</h2><p class="muted">${st.total} pasos · ${st.ok} cumplen · ${st.ko} no cumplen</p></div></div>
+      <div class="done-head ${auto}">
+        <div><p class="dh-kicker">Fin del recorrido</p><h2>${auto === "Pasa" ? "El bot siguió el árbol" : "El bot no siguió el árbol en todos los pasos"}</h2>
+        <p class="muted">${st.total} paso${st.total === 1 ? "" : "s"} · ${st.ok} cumple${st.ok === 1 ? "" : "n"} · ${st.ko} no cumple${st.ko === 1 ? "" : "n"}</p></div>
+        <span class="dh-res">${auto}</span></div>
       ${caseBox(c)}
       <div class="form">
         <label class="f">Resultado del caso
@@ -451,7 +453,7 @@ function viewFinish() {
         ${(RUN.finalShots || []).length ? `<div class="thumbs">${RUN.finalShots.map((s, i) => `<div class="thumb"><img src="${s.data}" data-full="${i}"><button data-del="${i}">×</button></div>`).join("")}</div>` : ""}
       </div>
       <div class="actions">
-        <button class="btn ghost" id="btn-undo">↶ Volver al último paso</button>
+        <button class="btn ghost" id="btn-undo">Volver al último paso</button>
         <span class="spacer"></span>
         <button class="btn primary big" id="btn-save">Guardar prueba</button>
       </div>
