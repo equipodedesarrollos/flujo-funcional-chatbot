@@ -1,3 +1,7 @@
+/* Tipografía institucional: Nunito Sans (SIL Open Font License, ver assets/fonts/OFL.txt) */
+@font-face { font-family: "Nunito Sans"; font-style: normal; font-weight: 200 1000; font-display: swap; src: url("fonts/nunito-sans-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Nunito Sans"; font-style: italic; font-weight: 200 1000; font-display: swap; src: url("fonts/nunito-sans-latin-wght-italic.woff2") format("woff2"); }
+
 :root {
   --morado: #3e0b47;
   --morado-2: #5a2466;
@@ -17,7 +21,7 @@
   --ko-bg: #fde8e6;
   --sombra: 0 1px 2px rgba(62, 11, 71, .05), 0 6px 20px rgba(62, 11, 71, .06);
   --radio: 16px;
-  font-family: "Segoe UI", Ubuntu, "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Nunito Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--texto);
 }
 * { box-sizing: border-box; }

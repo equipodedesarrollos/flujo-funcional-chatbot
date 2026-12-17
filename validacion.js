@@ -197,7 +197,7 @@ function bindValidacion() {
   const rep = $("#val-report"); if (rep) rep.onclick = async () => {
     const runs = await DB.all();
     const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Validación del chatbot SALVIA</title><style>
-      body{font-family:Arial,sans-serif;color:#23182a;margin:28px;font-size:13px;line-height:1.4}
+      body{font-family:"Nunito Sans","Segoe UI",Arial,sans-serif;color:#23182a;margin:28px;font-size:13px;line-height:1.4}
       header{display:flex;align-items:center;gap:18px;border-bottom:4px solid #c7a4d1;padding-bottom:10px;margin-bottom:16px}
       header img{height:70px} h1{color:#3e0b47;font-size:22px;margin:0} h2{color:#3e0b47;font-size:17px;margin:22px 0 6px}
       table{width:100%;border-collapse:collapse;margin:6px 0} th{background:#3e0b47;color:#fff;text-align:left;padding:6px;font-size:11px}
