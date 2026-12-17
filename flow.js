@@ -1,3 +1,8 @@
+/* Conteos de la prueba en texto: cumple, no cumple y pantallazos */
+function conteos(st) {
+  return `<span class="ok"><b>${st.ok}</b> cumple${st.ok === 1 ? "" : "n"}</span><span class="ko"><b>${st.ko}</b> no cumple${st.ko === 1 ? "" : "n"}</span><span><b>${st.shots}</b> pantallazo${st.shots === 1 ? "" : "s"}</span>`;
+}
+
 /* Etapas del ciclo del árbol y ruta de ejecución paso a paso. */
 
 const RAMAS = ["V01", "V02", "V02a", "V03", "V04", "V05", "T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T08a", "T09",
@@ -29,7 +34,7 @@ function stageName(id) {
 function cycleBar(currentId, steps = []) {
   const done = new Set(steps.map(s => stageOf(s.nodeId)));
   const cur = stageOf(currentId);
-  const chips = STAGES.map(st => `<li class="${cur === st.n ? "cur" : done.has(st.n) ? "done" : ""}"><span>${done.has(st.n) && cur !== st.n ? "✓" : st.n}</span>${st.label}</li>`).join("");
+    const chips = STAGES.map(st => `<li class="${cur === st.n ? "cur" : done.has(st.n) ? "done" : ""}"><span>${done.has(st.n) && cur !== st.n ? "✓" : st.n}</span>${st.label}</li>`).join("");
   return `<div class="cycle">
     <ol>${chips}</ol>
     <div class="crit ${cur === "C" ? "cur" : done.has("C") ? "done" : ""}">⚠ Ruta crítica</div>
@@ -117,7 +122,7 @@ function routeTimeline(run, opts = {}) {
   return `<section class="card routecard">
     <div class="route-head">
       <div><h3>Ruta de ejecución</h3><div class="muted small">Paso a paso, en el orden en que se recorrió el árbol</div></div>
-      <div class="route-k"><span class="ok">${st.ok} ✓</span><span class="ko">${st.ko} ✗</span><span>${st.shots} 📎</span></div>
+      <div class="route-k">${conteos(st)}</div>
     </div>
     ${planHtml}
     <ol class="timeline" id="timeline">

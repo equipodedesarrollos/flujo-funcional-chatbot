@@ -3,11 +3,13 @@
    Las cifras de pruebas se calculan en vivo con lo registrado en la app; la cobertura
    y los criterios solo cuentan las pruebas hechas con el árbol vigente. */
 
+// El estado de hallazgos y defectos se guarda por navegador, para no tocar los datos base
 const HZ_KEY = "salvia-hz-estado", DEF_KEY = "salvia-def-estado";
 const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
 const saveMap = (k, m) => { try { localStorage.setItem(k, JSON.stringify(m)); } catch {} };
 let VAL_FILTER = "Todos";
 
+// Hallazgos con el estado que haya cambiado el equipo encima del estado original
 function hzList() {
   const m = loadMap(HZ_KEY);
   return VAL.hallazgos.map(h => ({ ...h, estado: m[h.id] || h.estado }));
@@ -15,6 +17,7 @@ function hzList() {
 
 const DEF_CERRADOS = ["Cerrado", "No aplica"];
 
+// Cifras del tablero: solo cuentan las pruebas hechas con el árbol vigente
 function valStats(todas) {
   const runs = todas.filter(esArbolActual);
   const steps = runs.flatMap(r => r.steps.map((s, i) => ({ ...s, run: r, n: i + 1 })));
@@ -36,6 +39,7 @@ function valStats(todas) {
   };
 }
 
+// Criterios de salida del plan: [criterio, valor actual, meta, cumple]
 function valCriteria(st) {
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
   return [
@@ -49,7 +53,6 @@ function valCriteria(st) {
 }
 
 /* Mejoras del árbol frente al anterior y hallazgos altos que siguen sin decidir */
-const MEJORA_ICONOS = ["⇢", "⛨", "☎", "✉"];
 function mejorasYPendientes(hz) {
   const mejoras = VAL.justificacion.filter(j => !/pendiente/i.test(j[0]));
   const abiertos = hz.filter(h => !["Resuelto", "Aceptado"].includes(h.estado));
@@ -59,15 +62,15 @@ function mejorasYPendientes(hz) {
   const primeraFrase = t => (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0];
   return `<div class="mp">
     <div class="mp-col mp-ok">
-      <div class="mp-head"><span class="mp-ic">✓</span><div><b>Lo que mejora</b><span>${mejoras.length} cambios a favor de quien reporta</span></div></div>
+      <div class="mp-head"><div><b>Lo que mejora</b><span>${mejoras.length} cambios a favor de quien reporta</span></div></div>
       ${mejoras.map((m, i) => `<div class="mp-item">
-        <span class="mp-n">${MEJORA_ICONOS[i] || "✓"}</span>
+        <span class="mp-n">${i + 1}</span>
         <div><b>${esc(m[0])}</b><p>${esc(m[1])}</p>
         ${nodos(m[1]).length ? `<div class="mp-tags">${nodos(m[1]).map(n => `<span>${n}</span>`).join("")}</div>` : ""}</div>
       </div>`).join("")}
     </div>
     <div class="mp-col mp-pend">
-      <div class="mp-head"><span class="mp-ic">!</span><div><b>Lo que falta decidir</b><span>${altos.length ? `${altos.length} hallazgo${altos.length > 1 ? "s" : ""} de severidad alta sin resolver` : "No hay hallazgos altos abiertos"}</span></div></div>
+      <div class="mp-head"><div><b>Lo que falta decidir</b><span>${altos.length ? `${altos.length} hallazgo${altos.length > 1 ? "s" : ""} de severidad alta sin resolver` : "No hay hallazgos altos abiertos"}</span></div></div>
       ${altos.map(h => `<div class="mp-item">
         <span class="mp-id">${h.id}</span>
         <div><b>${esc(primeraFrase(h.hallazgo))}</b>
@@ -79,6 +82,7 @@ function mejorasYPendientes(hz) {
   </div>`;
 }
 
+// Arma todas las secciones. mode "app" agrega filtros y selectores; "informe" es para descargar
 function valSections(runs, mode) {
   const enApp = mode === "app", app = enApp && Auth.can("estado");
   const st = valStats(runs);
@@ -175,6 +179,7 @@ async function viewValidacion() {
   </div>`;
 }
 
+// Eventos: menú lateral, filtros, cambios de estado y descarga del informe
 function bindValidacion() {
   $$("[data-vnav]").forEach(a => a.onclick = (e) => { e.preventDefault(); const el = document.getElementById("v-" + a.dataset.vnav); if (el) window.scrollTo({ top: el.offsetTop - 130, behavior: "smooth" }); });
   $$("[data-hz]").forEach(s => s.onchange = async () => {
