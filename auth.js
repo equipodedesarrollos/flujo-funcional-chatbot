@@ -106,7 +106,7 @@ let LOGIN_MSG = "", LOGIN_OK = "";
 function viewLogin() {
   return `<div class="login-wrap">
     <section class="card login" id="login-card">
-      <img src="logo-flor.png" alt="" class="login-flor">
+      <img src="logo-salvia.png" alt="SALVIA" class="login-logo">
       <h2>Ingresar</h2>
       <p class="muted">Cada prueba y cada paso quedan registrados con el nombre de quien los hace, para seguir la trazabilidad.</p>
       ${LOGIN_OK ? `<p class="login-ok">${esc(LOGIN_OK)}</p>` : ""}
