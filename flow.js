@@ -34,11 +34,11 @@ function stageName(id) {
 function cycleBar(currentId, steps = []) {
   const done = new Set(steps.map(s => stageOf(s.nodeId)));
   const cur = stageOf(currentId);
-    const chips = STAGES.map(st => `<li class="${cur === st.n ? "cur" : done.has(st.n) ? "done" : ""}"><span>${done.has(st.n) && cur !== st.n ? "✓" : st.n}</span>${st.label}</li>`).join("");
+    const chips = STAGES.map(st => `<li class="${cur === st.n ? "cur" : done.has(st.n) ? "done" : ""}"><span>${st.n}</span>${st.label}</li>`).join("");
   return `<div class="cycle">
     <ol>${chips}</ol>
-    <div class="crit ${cur === "C" ? "cur" : done.has("C") ? "done" : ""}">⚠ Ruta crítica</div>
-    <div class="loop" title="En N11a, si la persona quiere hacer otro reporte, el ciclo vuelve a N1">↺</div>
+    <div class="crit ${cur === "C" ? "cur" : done.has("C") ? "done" : ""}"><small>Ruta paralela</small>Ruta crítica</div>
+    <div class="loop" title="En N11a, si la persona quiere hacer otro reporte, el ciclo vuelve a N1"><small>Ciclo</small>N11a → N1</div>
   </div>`;
 }
 
