@@ -103,8 +103,8 @@ function flowSVG(opts = {}) {
     <marker id="ar-cy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e0a800"/></marker>
   </defs>`;
   s += `<rect x="4" y="160" width="330" height="${H - 175}" rx="14" class="panel crit"/>
-    <text x="112" y="182" class="lane">RUTA CRÍTICA</text>
-    <text x="112" y="196" class="sub">necesita ayuda urgente</text>
+    <text x="160" y="180" class="lane">RUTA CRÍTICA</text>
+    <text x="160" y="194" class="sub">necesita ayuda urgente</text>
     <text x="300" y="119" text-anchor="middle" class="elbl">Sí / No lo sé</text>
     <text x="553" y="168" class="elbl">No</text>
     <rect x="342" y="160" width="${W - 346}" height="${H - 175}" rx="14" class="panel ord"/>
