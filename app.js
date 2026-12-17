@@ -505,11 +505,10 @@ async function viewHistory() {
       <button class="btn small danger" id="clear-all">Limpiar todo</button>` : ""}
     </div>
     <table class="hist">
-      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>Cumple / No</th><th>Pantallazos</th><th>Resultado</th><th></th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>Cumple / No</th><th>Pantallazos</th><th>Resultado</th><th></th></tr></thead>
       <tbody>
         ${runs.map(r => { const s = runStats(r); return `<tr>
           <td class="h-fecha">${(() => { const d = new Date(r.start); return `<b>${d.getDate()} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]} ${d.getFullYear()}</b><span>${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>`; })()}</td>
-          <td><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "—")}</span></td>
           <td>${r.caseId || "<span class='muted'>libre</span>"}</td>
           <td>${esc(r.usuario ? r.usuario.nombre : r.tester)}${r.usuario ? `<br><span class="muted small">${esc(r.usuario.rol)}</span>` : ""}</td><td>${esc(r.canal)}</td>
           <td><div class="h-ruta">${r.steps.slice(0, 6).map(x => `<span class="${x.verdict === "No cumple" ? "ko" : x.verdict === "Cumple" ? "ok" : ""}">${x.nodeId}</span>`).join("")}${r.steps.length > 6 ? `<span class="mas">+${r.steps.length - 6}</span>` : ""}</div></td>
