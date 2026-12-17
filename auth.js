@@ -129,9 +129,9 @@ function viewLogin() {
       <aside class="login-marca">
         <img src="isotipo-blanco.png" alt="" class="lm-isotipo" aria-hidden="true">
         <div class="lm-top">
-          <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
+          <p class="lm-kicker">Equipo Desarrollos SALVIA</p>
           <h2>Plataforma de gestión de pruebas <em>Chatbot</em></h2>
-          <p class="lm-txt">Ejecución y seguimiento de las pruebas funcionales del chatbot SALVIA en WhatsApp y chat web.</p>
+          <p class="lm-txt">Ejecución y seguimiento de las pruebas funcionales del chatbot SALVIA en WhatsApp y en la página web.</p>
         </div>
         <ul class="lm-pasos">
           <li><b>Ejecute</b><span>Recorra el árbol nodo por nodo mientras conversa con el bot.</span></li>
@@ -156,7 +156,7 @@ function viewLogin() {
           Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
       </section>
     </div>
-    <p class="login-legal">Oficina de Desarrollos SALVIA</p>
+    <p class="login-legal">Equipo Desarrollos SALVIA</p>
   </div>`;
 }
 

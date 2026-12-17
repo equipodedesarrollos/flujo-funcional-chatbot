@@ -1,5 +1,12 @@
 /* Almacenamiento local en IndexedDB (soporta pantallazos grandes).
    v2: además de las pruebas guarda los usuarios y la bitácora de trazabilidad. */
+// El chatbot funciona en dos canales: WhatsApp y Página web. Las pruebas registradas antes
+// como «Chat web» se hicieron en el chat de la página, así que se muestran como «Página web».
+function canalActual(r) {
+  if (r && r.canal === "Chat web") return { ...r, canal: "Página web", canalOriginal: "Chat web" };
+  return r;
+}
+
 const DB = (() => {
   const NAME = "salvia-pruebas-chatbot", VERSION = 2;
   const RUNS = "ejecuciones", USERS = "usuarios", LOG = "bitacora";
@@ -37,8 +44,8 @@ const DB = (() => {
     close,
     // pruebas
     put: (run) => tx(RUNS, "readwrite", s => s.put(run)),
-    get: (id) => tx(RUNS, "readonly", s => s.get(id)),
-    all: () => tx(RUNS, "readonly", s => s.getAll()),
+    get: (id) => tx(RUNS, "readonly", s => s.get(id)).then(canalActual),
+    all: () => tx(RUNS, "readonly", s => s.getAll()).then(rs => rs.map(canalActual)),
     del: (id) => tx(RUNS, "readwrite", s => s.delete(id)),
     clear: () => tx(RUNS, "readwrite", s => s.clear()),
     // usuarios de este navegador

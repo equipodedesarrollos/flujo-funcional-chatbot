@@ -73,7 +73,7 @@ function segMetricas(runs) {
     nodos: nodos.size, totalNodos, evidencias: steps.reduce((n, s) => n + (s.shots || []).length, 0),
     tiempoProm: tiempos.length ? tiempos.reduce((a, b) => a + b, 0) / tiempos.length : null,
     defAbiertos: defectos.filter(d => !["Cerrado", "No aplica"].includes(d.estado)),
-    dias: Object.entries(dias).sort(), modulos, porPersona: agrupar(personaDe), porCanal: agrupar(r => r.canal, SEG_FILTRO.canal ? [] : ["WhatsApp", "Chat web", "Página web"]), topFallas,
+    dias: Object.entries(dias).sort(), modulos, porPersona: agrupar(personaDe), porCanal: agrupar(r => r.canal, SEG_FILTRO.canal ? [] : CANALES), topFallas,
   };
 }
 
@@ -109,7 +109,7 @@ async function viewSeguimiento() {
   const runs = segFiltrar(todas);
   const m = segMetricas(runs);
   const f = SEG_FILTRO;
-  const canales = [...new Set([...CANALES, ...todas.map(r => r.canal)])];
+  const canales = CANALES;
   const personas = [...new Set(todas.map(personaDe))].sort();
   const sev = (s) => m.defAbiertos.filter(d => d.sev === s).length;
   const t = m.tiempoProm;
