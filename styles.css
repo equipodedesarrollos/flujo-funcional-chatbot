@@ -539,3 +539,30 @@ table.traza td { font-size: 13.5px; }
 /* Encabezado: oficina arriba del título */
 .titulo .kicker { margin: 0 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a5a96; }
 @media (max-width: 760px) { .titulo .kicker { font-size: 10.5px; } .titulo h1 { line-height: 1.15; } }
+
+/* Logo en el ingreso */
+.login-logo { width: min(280px, 80%); height: auto; display: block; margin: 0 auto 6px; }
+
+/* Seguimiento y métricas */
+.seg-filtros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.kpis.sk { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.kpis.sk .kpi small { display: block; color: var(--gris); font-size: 12px; margin-top: 2px; }
+.seg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.sg-leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--gris); margin: 4px 0 10px; }
+.sg-leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.sg-leyenda i.ok, .sg-track .ok { background: #2e9e62; }
+.sg-leyenda i.ko, .sg-track .ko { background: #c9423a; }
+.sg-leyenda i.otro, .sg-track .otro { background: #e0a800; }
+.sg-leyenda i.vacio { background: #eee6f1; }
+.sg-scroll { overflow-x: auto; }
+.sg-chart .ok { fill: #2e9e62; } .sg-chart .ko { fill: #c9423a; }
+.sg-chart .hit { fill: transparent; } .sg-bar:hover .hit { fill: #f4eef7; }
+.sg-chart .axis { stroke: #d9cde0; }
+.sg-chart .val { font-size: 12px; font-weight: 700; fill: var(--texto, #23182a); }
+.sg-chart .lbl { font-size: 11px; fill: var(--gris); }
+.sg-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 92px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0e8f3; font-size: 14px; }
+.sg-track { display: flex; gap: 2px; height: 12px; background: #eee6f1; border-radius: 6px; overflow: hidden; }
+.sg-track span { height: 100%; border-radius: 4px; }
+.sg-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--gris); white-space: nowrap; }
+@media (max-width: 900px) { .seg-grid { grid-template-columns: minmax(0, 1fr); } .seg-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .sg-row { grid-template-columns: minmax(0, 1fr) 88px; } .sg-track { grid-column: 1 / -1; grid-row: 2; } }

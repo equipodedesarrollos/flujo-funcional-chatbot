@@ -16,7 +16,7 @@ const FLAG_LABELS = {
 };
 FLAG_LABELS.tercero = "Perfil: tercero";
 
-let VIEW = ["ejecutar", "validacion", "historial", "cobertura", "trazabilidad"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
+let VIEW = ["ejecutar", "validacion", "historial", "cobertura", "seguimiento", "trazabilidad"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
 let RUN = null;        // ejecución en curso
 let ALL_RUNS = [];     // todas las pruebas guardadas (para comentarios por nodo)
 let DRAFT = null;      // paso en edición
@@ -134,6 +134,7 @@ async function render() {
   if (VIEW === "ejecutar") { try { ALL_RUNS = await DB.all(); } catch { ALL_RUNS = []; } }
   if (VIEW === "ejecutar") app.innerHTML = !Auth.can("ejecutar") ? viewSoloConsulta() : RUN ? (RUN.current === "FIN" ? viewFinish() : viewRun()) : viewSetup();
   if (VIEW === "trazabilidad") app.innerHTML = await viewTrazabilidad();
+  if (VIEW === "seguimiento") app.innerHTML = await viewSeguimiento();
   if (VIEW === "validacion") app.innerHTML = await viewValidacion();
   if (VIEW === "historial") app.innerHTML = await viewHistory();
   if (VIEW === "cobertura") app.innerHTML = await viewCoverage();
@@ -142,6 +143,7 @@ async function render() {
   bindPanel();
   if (VIEW === "validacion") bindValidacion();
   if (VIEW === "trazabilidad") bindTrazabilidad();
+  if (VIEW === "seguimiento") bindSeguimiento();
   if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "Na") : RUN.current); }
 }
 
