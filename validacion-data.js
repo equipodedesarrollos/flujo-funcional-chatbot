@@ -1,21 +1,21 @@
-/* Datos de la pestaña «Validación del bot» (árbol v03, actualizado el 17-dic-2026).
+/* Datos de la pestaña «Validación del bot» (versión final del árbol, actualizado el 17-dic-2026).
    Las pruebas en el bot real se calculan en vivo; aquí están la revisión del árbol,
    los recorridos automáticos, los defectos y las recomendaciones. */
 const VAL = {
  "fecha": "17-dic-2026",
- "recomendacion": "Implementar en el bot el árbol v03 y repetir las pruebas por canal con el plan de 58 casos. Antes de salir a producción hay que resolver los defectos del chat web (DEF-003, DEF-004 y DEF-006: el v03 prohíbe el formulario previo) y los 4 hallazgos altos de la revisión del v03, en especial el documento obligatorio en la ruta crítica (HZ3-01) y las reglas globales que el v03 ya no define (HZ3-06).",
+ "recomendacion": "Implementar en el bot la versión final del árbol y repetir las pruebas por canal con el plan de 58 casos. Antes de salir a producción hay que resolver los defectos del chat web (DEF-003, DEF-004 y DEF-006: la versión final prohíbe el formulario previo) y los 4 hallazgos altos de la revisión de la versión final, en especial el documento obligatorio en la ruta crítica (HZ3-01) y las reglas globales que la versión final ya no define (HZ3-06).",
  "defectos": [
   {
    "id": "DEF-001",
    "caso": "A-01, A-02",
    "nodo": "E1",
    "sev": "Alta",
-   "desc": "Tras responder «4» (Está encerrada), el bot pregunta si alguna situación incluye una persona desaparecida, en lugar de pasar a la ubicación (E2). El árbol y el v0.6 solo llevan a AR1 si se marcó la opción 12.",
+   "desc": "Tras responder «4» (Está encerrada), el bot pregunta si alguna situación incluye una persona desaparecida, en lugar de pasar a la ubicación (E2). El árbol y la primera versión solo llevan a AR1 si se marcó la opción 12.",
    "evid": "Prueba A-01 (25-nov) y ruta de emergencia en WhatsApp (26-nov): se repite.",
    "estado": "No aplica",
    "arbol": "v0.6",
    "nodo3": "",
-   "nota": "En el v03, E1 es georreferenciación; ya no existe la lista de 12 criterios."
+   "nota": "En la versión final, E1 es georreferenciación; ya no existe la lista de 12 criterios."
   },
   {
    "id": "DEF-002",
@@ -27,7 +27,7 @@ const VAL = {
    "estado": "Para re-probar",
    "arbol": "v0.6",
    "nodo3": "N1",
-   "nota": "Revisar tildes en los textos nuevos del v03."
+   "nota": "Revisar tildes en los textos nuevos de la versión final."
   },
   {
    "id": "DEF-003",
@@ -51,7 +51,7 @@ const VAL = {
    "estado": "Abierto",
    "arbol": "v0.6",
    "nodo3": "",
-   "nota": "El v03 tampoco contempla encuestas al escribir SALIR."
+   "nota": "La versión final tampoco contempla encuestas al escribir SALIR."
   },
   {
    "id": "DEF-005",
@@ -63,7 +63,7 @@ const VAL = {
    "estado": "Abierto",
    "arbol": "v0.6",
    "nodo3": "Na",
-   "nota": "Comparar ahora contra el texto de Na del v03."
+   "nota": "Comparar ahora contra el texto de Na de la versión final."
   },
   {
    "id": "DEF-006",
@@ -75,7 +75,7 @@ const VAL = {
    "estado": "Abierto",
    "arbol": "v0.6",
    "nodo3": "Na",
-   "nota": "El v03 lo prohíbe expresamente: «Sin formulario, datos de identificación ni casillas previas»."
+   "nota": "La versión final lo prohíbe expresamente: «Sin formulario, datos de identificación ni casillas previas»."
   },
   {
    "id": "DEF-007",
@@ -94,12 +94,12 @@ const VAL = {
    "caso": "A-02",
    "nodo": "H1",
    "sev": "Crítica",
-   "desc": "En WhatsApp, al pasar una emergencia a la agente (H1), el bot responde «Por el momento no hay agentes disponibles para atenderte. Por favor intenta más tarde o contáctanos por otro canal», con Repetir y Finalizar. No dice «No cierre este chat», no repite el 123, no deja el caso en cola y tutea. Con Finalizar cierra sin número de caso. Es el vacío que el v0.6 cubre con HD y HG.",
+   "desc": "En WhatsApp, al pasar una emergencia a la agente (H1), el bot responde «Por el momento no hay agentes disponibles para atenderte. Por favor intenta más tarde o contáctanos por otro canal», con Repetir y Finalizar. No dice «No cierre este chat», no repite el 123, no deja el caso en cola y tutea. Con Finalizar cierra sin número de caso. Es el vacío que la primera versión cubre con HD y HG.",
    "evid": "WhatsApp, ruta de emergencia del 26-nov",
    "estado": "Para re-probar",
    "arbol": "v0.6",
    "nodo3": "HD HG",
-   "nota": "El v03 define el mensaje de HG y prohíbe pedir que vuelva más tarde."
+   "nota": "La versión final define el mensaje de HG y prohíbe pedir que vuelva más tarde."
   },
   {
    "id": "DEF-009",
@@ -111,7 +111,7 @@ const VAL = {
    "estado": "No aplica",
    "arbol": "v0.6",
    "nodo3": "",
-   "nota": "El v03 ya no tiene las preguntas de tipo de violencia (N5)."
+   "nota": "La versión final ya no tiene las preguntas de tipo de violencia (N5)."
   },
   {
    "id": "DEF-010",
@@ -123,7 +123,7 @@ const VAL = {
    "estado": "No aplica",
    "arbol": "v0.6",
    "nodo3": "",
-   "nota": "R0a no existe en el v03."
+   "nota": "R0a no existe en la versión final."
   },
   {
    "id": "DEF-011",
@@ -135,7 +135,7 @@ const VAL = {
    "estado": "No aplica",
    "arbol": "v0.6",
    "nodo3": "",
-   "nota": "Reemplazado: ahora el bot debe implementar el v03."
+   "nota": "Reemplazado: ahora el bot debe implementar la versión final."
   },
   {
    "id": "DEF-012",
@@ -221,7 +221,7 @@ const VAL = {
  "justificacion": [
   [
    "Un flujo más corto para quien reporta",
-   "El v03 reemplaza la caracterización y el pretamizaje por ramas de 6 a 10 preguntas según el perfil, una pregunta por mensaje. Hay menos puntos donde la persona puede abandonar."
+   "La versión final reemplaza la caracterización y el pretamizaje por ramas de 6 a 10 preguntas según el perfil, una pregunta por mensaje. Hay menos puntos donde la persona puede abandonar."
   ],
   [
    "La seguridad se pregunta una sola vez",
@@ -237,13 +237,13 @@ const VAL = {
   ],
   [
    "Lo que queda pendiente",
-   "El v03 no define reglas para palabras de riesgo durante el reporte ordinario, ni la ruta de desaparición, menores de edad o casos institucionales (HZ3-06 y HZ3-07). Conviene decidirlo antes de implementar."
+   "La versión final no define reglas para palabras de riesgo durante el reporte ordinario, ni la ruta de desaparición, menores de edad o casos institucionales (HZ3-06 y HZ3-07). Conviene decidirlo antes de implementar."
   ]
  ],
  "recomendaciones": [
-  "Implementar el árbol v03 en el bot (WhatsApp y chat web) y avisar la versión para re-probar.",
+  "Implementar la versión final del árbol en el bot (WhatsApp y chat web) y avisar la versión para re-probar.",
   "Corregir el chat web: que responda (DEF-003), que inicie sin formulario (DEF-006, regla de Na) y que SALIR no envíe encuestas (DEF-004).",
-  "Decidir con los equipos psicosocial y jurídico los 4 hallazgos altos del v03, empezando por el documento obligatorio en la ruta crítica (HZ3-01) y las reglas globales (HZ3-06).",
+  "Decidir con los equipos psicosocial y jurídico los 4 hallazgos altos de la versión final, empezando por el documento obligatorio en la ruta crítica (HZ3-01) y las reglas globales (HZ3-06).",
   "Ejecutar los 28 casos críticos del plan en ambos canales y registrar cada uno con su usuario en la plataforma.",
   "Consolidar la trazabilidad: cada tester exporta su respaldo y Coordinación lo importa en un solo equipo antes del informe."
  ],
@@ -297,7 +297,7 @@ const VAL = {
    "id": "HZ3-06",
    "nodo": "Reglas globales",
    "sev": "Alta",
-   "hallazgo": "El v03 solo define SALIR y la moderación X1. Ya no hay regla para palabras de riesgo («me va a matar», «está aquí») durante el reporte ordinario, ni para pedir hablar con una persona.",
+   "hallazgo": "La versión final solo define SALIR y la moderación X1. Ya no hay regla para palabras de riesgo («me va a matar», «está aquí») durante el reporte ordinario, ni para pedir hablar con una persona.",
    "reco": "Agregar una regla global que lleve a E0 ante señales de riesgo en cualquier nodo y otra que ofrezca hablar con una agente (HD).",
    "estado": "Abierto",
    "nota": ""
@@ -324,7 +324,7 @@ const VAL = {
    "id": "HZ3-09",
    "nodo": "Regla SALIR",
    "sev": "Media",
-   "hallazgo": "El v03 no define qué mensaje muestra SALIR ni qué pasa si la palabra aparece dentro de una frase («no me deja salir de la casa»). Viene del hallazgo HZ-01.",
+   "hallazgo": "La versión final no define qué mensaje muestra SALIR ni qué pasa si la palabra aparece dentro de una frase («no me deja salir de la casa»). Viene del hallazgo HZ-01.",
    "reco": "Activar SALIR solo cuando es el mensaje completo y cerrar con un mensaje neutro, sin encuestas.",
    "estado": "Abierto",
    "nota": ""
@@ -351,7 +351,7 @@ const VAL = {
    "id": "HZ3-12",
    "nodo": "Todos",
    "sev": "Baja",
-   "hallazgo": "El trato cambia de «usted» (v0.6) a «tú» (v03).",
+   "hallazgo": "El trato cambia de «usted» (primera versión) a «tú» (versión final).",
    "reco": "Verificar que el bot use «tú» en todos los mensajes, también en los de error.",
    "estado": "Abierto",
    "nota": ""
@@ -408,19 +408,19 @@ const VAL = {
   ],
   [
    "26-nov-2026",
-   "Diagrama de flujo v0.6",
+   "Diagrama de flujo de la primera versión",
    "84 elementos y 79 conexiones; 7 nodos nuevos; no incluye X1 ni las reglas globales.",
    "Analizado"
   ],
   [
    "26-nov-2026",
-   "Proceso v0.6 cargado en la app",
+   "Proceso de la primera versión cargado en la app",
    "45 nodos, 0 destinos rotos y 0 nodos inalcanzables desde N0.",
    "Cumple"
   ],
   [
    "26-nov-2026",
-   "Recorridos de verificación del proceso v0.6",
+   "Recorridos de verificación del proceso de la primera versión",
    "27 de 27 rutas llegan al destino esperado y entre todas pasan por los 45 nodos.",
    "Cumple"
   ],
@@ -444,25 +444,25 @@ const VAL = {
   ],
   [
    "17-dic-2026",
-   "Carga del árbol v03 en la plataforma",
-   "53 nodos del catálogo y del diagrama final (PDF). Se corrigió en la carga la separación de opciones de N3 y N3a. Las 10 pruebas anteriores quedan como historial del árbol v0.6.",
+   "Carga de la versión final del árbol en la plataforma",
+   "53 nodos del catálogo y del diagrama final (PDF). Se corrigió en la carga la separación de opciones de N3 y N3a. Las 10 pruebas anteriores quedan como historial de la primera versión del árbol.",
    "Completada"
   ],
   [
    "17-dic-2026",
-   "Revisión estática del árbol v03",
+   "Revisión estática de la versión final del árbol",
    "Todos los destinos existen y las 11 correcciones de la hoja «Cambios en conexiones» se reflejan. Se registraron 14 hallazgos (4 altos, 8 medios y 2 bajos).",
    "Analizado"
   ],
   [
    "17-dic-2026",
-   "Recorridos automáticos del árbol v03",
+   "Recorridos automáticos de la versión final del árbol",
    "17 de 17 rutas llegan al destino esperado y entre todas pasan por los 53 nodos.",
    "Cumple"
   ],
   [
    "17-dic-2026",
-   "Plan de casos para el árbol v03",
+   "Plan de casos para la versión final del árbol",
    "58 casos en 14 módulos (28 críticos), con la ruta esperada de cada uno sobre el diagrama.",
    "Completada"
   ]

@@ -1,4 +1,4 @@
-/* Historial: árbol de decisión v0.6 (25-nov-2026)
+/* Historial: primera versión del árbol de decisión (25-nov-2026)
    Las pruebas del 25 y 26 de noviembre se hicieron con este árbol. Se conservan sus
    nombres de nodo y su plan de casos para poder leerlas; no se usan en pruebas nuevas. */
 
@@ -50,7 +50,7 @@ const NODES_PREV = {
   "X1": "Mensajes de burla o acoso"
 };
 
-/* Plan de casos usado con el árbol v0.6 */
+/* Plan de casos usado con la primera versión del árbol */
 const CASES_PREV = [
  {
   "id": "A-01",
@@ -134,7 +134,7 @@ const CASES_PREV = [
   "datos": "modo_silencioso",
   "canal": "Todos",
   "cp": "",
-  "hz": "HZ-04 (resuelto v0.6)"
+  "hz": "HZ-04 (resuelto en la primera versión)"
  },
  {
   "id": "A-07",
@@ -694,7 +694,7 @@ const CASES_PREV = [
   "datos": "reporte_tercero, relacion_con_victima",
   "canal": "Todos",
   "cp": "CP8",
-  "hz": "HZ-09 (resuelto v0.6)"
+  "hz": "HZ-09 (resuelto en la primera versión)"
  },
  {
   "id": "E-11",
@@ -708,7 +708,7 @@ const CASES_PREV = [
   "datos": "reporte_tercero",
   "canal": "Todos",
   "cp": "",
-  "hz": "HZ-08 (resuelto v0.6)"
+  "hz": "HZ-08 (resuelto en la primera versión)"
  },
  {
   "id": "E-12",
@@ -778,7 +778,7 @@ const CASES_PREV = [
   "datos": "entidad",
   "canal": "Todos",
   "cp": "",
-  "hz": "HZ-19 (resuelto v0.6)"
+  "hz": "HZ-19 (resuelto en la primera versión)"
  },
  {
   "id": "F-01",
@@ -1338,7 +1338,7 @@ const CASES_PREV = [
   "datos": "codigo_caso",
   "canal": "Todos",
   "cp": "",
-  "hz": "HZ-26 (avanza v0.6)"
+  "hz": "HZ-26 (avanza en la primera versión)"
  },
  {
   "id": "I-05",
@@ -2112,7 +2112,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-01",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Crítica",
   "tipo": "Positiva",
   "ruta": "H1 > HD > HG > N11",
@@ -2126,7 +2126,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-02",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "H2 > HD > HG > N11",
@@ -2140,7 +2140,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-03",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "AR3 > HD > N11",
@@ -2154,7 +2154,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-04",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "N1a > N1b > N1c > N1d",
@@ -2168,7 +2168,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-05",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Crítica",
   "tipo": "Positiva",
   "ruta": "N1c",
@@ -2182,7 +2182,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-06",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Crítica",
   "tipo": "Negativa",
   "ruta": "N1 > E1 > E2",
@@ -2196,7 +2196,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-07",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "E1 > AR1",
@@ -2210,7 +2210,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-08",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "E2 > H1",
@@ -2224,7 +2224,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-09",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Media",
   "tipo": "Positiva",
   "ruta": "N4 > N5",
@@ -2238,7 +2238,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-10",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "I1 > I1a > H2",
@@ -2252,7 +2252,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-11",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Media",
   "tipo": "Positiva",
   "ruta": "I1a > N11",
@@ -2266,7 +2266,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-12",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "N11a > N1",
@@ -2280,7 +2280,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-13",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "N11a > T1",
@@ -2294,7 +2294,7 @@ const CASES_PREV = [
  },
  {
   "id": "R-14",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Media",
   "tipo": "Positiva",
   "ruta": "N11a > S1",
@@ -2308,13 +2308,13 @@ const CASES_PREV = [
  },
  {
   "id": "R-15",
-  "modulo": "R. Proceso v0.6",
+  "modulo": "R. Proceso de la primera versión",
   "prioridad": "Alta",
   "tipo": "Positiva",
   "ruta": "H2 > HD",
   "precondicion": "—",
   "pasos": "Revisar en Mi SALVIA la solicitud enviada al transferir.",
-  "esperado": "Los campos coinciden con la hoja «Solicitud generada» del v0.6 (12 bloques).",
+  "esperado": "Los campos coinciden con la hoja «Solicitud generada» de la primera versión (12 bloques).",
   "datos": "Solicitud generada",
   "canal": "Back-office",
   "cp": "",
@@ -2323,6 +2323,8 @@ const CASES_PREV = [
 ];
 
 /* ¿La prueba se hizo con el árbol vigente? */
+// Nombre que se muestra para cada versión del árbol: la vigente es la versión final
+function nombreVersion(ver) { return ver === TREE_VERSION ? "Versión final" : "Primera versión"; }
 function esArbolActual(run) { return (run && run.treeVersion) === TREE_VERSION; }
 
 /* Nombre del nodo según el árbol con que se hizo la prueba */

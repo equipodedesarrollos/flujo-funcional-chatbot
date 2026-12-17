@@ -121,8 +121,8 @@ async function viewSeguimiento() {
         ${Auth.can("exportar") ? `<button class="btn small" id="seg-csv">Exportar métricas (CSV)</button>` : ""}</div>
       <div class="seg-filtros">
         <label class="f">Árbol <select id="sf-arbol">
-          <option value="actual" ${f.arbol === "actual" ? "selected" : ""}>Árbol actual</option>
-          <option value="anterior" ${f.arbol === "anterior" ? "selected" : ""}>Árbol anterior (v0.6)</option>
+          <option value="actual" ${f.arbol === "actual" ? "selected" : ""}>Versión final</option>
+          <option value="anterior" ${f.arbol === "anterior" ? "selected" : ""}>Primera versión</option>
           <option value="todos" ${f.arbol === "todos" ? "selected" : ""}>Todos</option></select></label>
         <label class="f">Canal <select id="sf-canal"><option value="">Todos</option>${canales.map(c => `<option ${c === f.canal ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
         <label class="f">Persona <select id="sf-persona"><option value="">Todas</option>${personas.map(p => `<option ${p === f.persona ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
@@ -134,7 +134,7 @@ async function viewSeguimiento() {
         ${kpi(`${pct(m.pasan, m.casos)}%`, "casos que pasan", `${m.pasan} de ${m.casos} ejecutados`)}
         ${kpi(`${m.critPasa}/${m.criticos}`, "críticos en «Pasa»", "meta: todos")}
         ${kpi(`${pct(m.ok, m.pasos)}%`, "pasos que cumplen", `${m.ok} de ${m.pasos} pasos`)}
-        ${kpi(`${pct(m.nodos, m.totalNodos)}%`, `cobertura de nodos${f.arbol === "todos" ? ` (${TREE_VERSION})` : ""}`, `${m.nodos} de ${m.totalNodos}`)}
+        ${kpi(`${pct(m.nodos, m.totalNodos)}%`, `cobertura de nodos${f.arbol === "todos" ? " (versión final)" : ""}`, `${m.nodos} de ${m.totalNodos}`)}
         ${kpi(m.pruebas, "pruebas", `${m.enCurso} en curso`)}
         ${kpi(m.evidencias, "pantallazos")}
         ${kpi(t === null ? "—" : t < 1 ? "< 1 min" : `${Math.round(t)} min`, "duración promedio", "por prueba cerrada")}
@@ -156,7 +156,7 @@ async function viewSeguimiento() {
       </section>
       <section class="card">
         <h3>Nodos con más «No cumple»</h3>
-        ${m.topFallas.length ? m.topFallas.map(x => segFila(`<b>${x.id}</b> <span class="muted">${esc(nodeName(x.id, x.ver))}</span>${f.arbol === "todos" ? ` <span class="ver ${x.ver === TREE_VERSION ? "actual" : "anterior"}">${x.ver}</span>` : ""}`, [[x.n, "ko"]], m.topFallas[0].n, `${x.n}`)).join("")
+        ${m.topFallas.length ? m.topFallas.map(x => segFila(`<b>${x.id}</b> <span class="muted">${esc(nodeName(x.id, x.ver))}</span>${f.arbol === "todos" ? ` <span class="ver ${x.ver === TREE_VERSION ? "actual" : "anterior"}">${nombreVersion(x.ver)}</span>` : ""}`, [[x.n, "ko"]], m.topFallas[0].n, `${x.n}`)).join("")
           : `<p class="muted">Ningún paso marcado «No cumple» con estos filtros.</p>`}
       </section>
     </div>

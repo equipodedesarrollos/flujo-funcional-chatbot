@@ -414,7 +414,7 @@ function nodeHistory(id) {
   // solo pruebas del árbol vigente: los IDs del árbol anterior significan otra cosa
   ALL_RUNS.filter(esArbolActual).forEach(r => r.steps.forEach((s, i) => { if (s.nodeId === id && !(RUN && r.id === RUN.id && i >= RUN.steps.length)) prev.push({ ...s, run: r, n: i + 1 }); }));
   const recs = (typeof VAL !== "undefined" ? VAL.recorridos : []).filter(r => r.obtenido.split(" > ").includes(id));
-  // los defectos del árbol anterior se ubican en el v03 con «nodo3»
+  // los defectos de la primera versión se ubican en la versión final con «nodo3»
   const defs = (typeof VAL !== "undefined" ? VAL.defectos : []).filter(d => d.estado !== "No aplica"
     && ((d.arbol && d.arbol !== TREE_VERSION) ? (d.nodo3 || "") : d.nodo).split(/[ ,→]+/).includes(id));
   const hzs = (typeof VAL !== "undefined" ? VAL.hallazgos : []).filter(h => (h.nodo.match(/\b[A-Z]+\d+[a-z]?\b/g) || []).includes(id));
@@ -439,7 +439,7 @@ function generateNote() {
   const ans = d.rule ? `la regla global «${GLOBAL_RULES.find(r => r.id === d.rule).label}»` : `«${answerText(d)}»`;
   const dest = exp ? `${exp}${NODES[exp] ? ` (${NODES[exp].nombre})` : ""}` : "el siguiente nodo";
   if (!exp) return "Pendiente: marque la respuesta usada en el chatbot para generar el comentario.";
-  if (d.verdict === "Cumple") return `El bot mostró el mensaje de ${RUN.current} (${node.nombre}) y, con ${ans}, pasó a ${dest}, como indica el árbol ${TREE_VERSION}. El dato «${node.datos}» debe quedar guardado.`;
+  if (d.verdict === "Cumple") return `El bot mostró el mensaje de ${RUN.current} (${node.nombre}) y, con ${ans}, pasó a ${dest}, como indica la versión final del árbol. El dato «${node.datos}» debe quedar guardado.`;
   if (d.verdict === "No cumple") {
     const real = d.realNode ? `y fue a ${d.realNode}${NODES[d.realNode] ? ` (${NODES[d.realNode].nombre})` : ""}` : "y no avanzó (sin respuesta o con un mensaje distinto)";
     return `No cumple: con ${ans} el bot debía ir a ${dest} ${real}. Revisar el mensaje y la regla de ${RUN.current}: «${node.regla}».`;
@@ -545,7 +545,7 @@ async function viewCoverage() {
   <div class="stack">
     <section class="card">
       <h2>Pruebas a desarrollar</h2>
-      ${anteriores ? `<p class="muted">${anteriores} prueba${anteriores === 1 ? "" : "s"} del árbol anterior (v0.6) se conservan en el Historial y no cuentan aquí: los nodos cambiaron.</p>` : ""}
+      ${anteriores ? `<p class="muted">${anteriores} prueba${anteriores === 1 ? "" : "s"} de la primera versión del árbol se conservan en el Historial y no cuentan aquí: los nodos cambiaron.</p>` : ""}
       <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="kpi"><b>${covered}/${NODE_ORDER.length}</b><span>Nodos recorridos</span></div>
         <div class="kpi"><b>${ejec}/${CASES.length}</b><span>Casos ejecutados</span></div>
@@ -600,7 +600,7 @@ async function startRun(meta) {
   RUN = { id: uid(), ...meta, tester: usuario.nombre, usuario, treeVersion: TREE_VERSION, start: new Date().toISOString(), steps: [], current: meta.start, flags: {}, prioridad: null, status: "en curso" };
   DRAFT = newDraft(RUN.current);
   await persist();
-  await logEvent("Prueba iniciada", `${RUN.caseId ? "Caso " + RUN.caseId : "Recorrido libre"} · ${RUN.canal} · ${RUN.ambiente || ""} · inicia en ${RUN.current} · ${TREE_VERSION}`, RUN);
+  await logEvent("Prueba iniciada", `${RUN.caseId ? "Caso " + RUN.caseId : "Recorrido libre"} · ${RUN.canal} · ${RUN.ambiente || ""} · inicia en ${RUN.current} · versión final`, RUN);
   VIEW = "ejecutar";
   render();
 }
@@ -803,7 +803,7 @@ function runHeader(r) {
   return `<p><b>Caso:</b> ${c ? `${c.id} – ${esc(c.pasos)}` : "Recorrido libre"}<br>
   ${c ? `<b>Resultado esperado del caso:</b> ${esc(c.esperado)}<br>` : ""}
   <b>Registrada por:</b> ${esc(r.usuario ? `${r.usuario.nombre} (${r.usuario.rol}, ${r.usuario.correo || "sin correo"})` : r.tester)}${r.cerradaPor && r.usuario && r.cerradaPor.correo !== r.usuario.correo ? ` · <b>Cerrada por:</b> ${esc(r.cerradaPor.nombre)}` : ""} · <b>Canal:</b> ${esc(r.canal)} · <b>Versión bot:</b> ${esc(r.version || "—")} · <b>Ambiente:</b> ${esc(r.ambiente || "—")}${r.hora ? ` · <b>Hora simulada:</b> ${r.hora}` : ""}<br>
-  <b>Inicio:</b> ${fmtDate(r.start)} · <b>Fin:</b> ${fmtDate(r.end)} · <b>Árbol:</b> ${r.treeVersion}<br>
+  <b>Inicio:</b> ${fmtDate(r.start)} · <b>Fin:</b> ${fmtDate(r.end)} · <b>Árbol:</b> ${nombreVersion(r.treeVersion)}<br>
   <b>Pasos:</b> ${s.total} · <b>Cumple:</b> ${s.ok} · <b>No cumple:</b> ${s.ko} · <b>Resultado:</b> ${r.result || "En curso"}${r.defect ? ` · <b>Defecto:</b> ${esc(r.defect)}` : ""}${r.endedAt ? ` · <b>Terminado manualmente en:</b> ${r.endedAt}` : ""}</p>
   ${r.finalNote ? `<p><b>Conclusión:</b> ${esc(r.finalNote)}</p>` : ""}`;
 }
@@ -851,7 +851,7 @@ async function exportCSV() {
   const runs = await DB.all();
   const head = ["id_prueba", "arbol", "caso", "registrada_por", "correo", "canal", "version_bot", "ambiente", "inicio", "resultado_caso", "defecto", "paso", "nodo", "respuesta", "destino_esperado", "destino_real", "resultado_paso", "observaciones", "num_pantallazos", "paso_registrado_por", "fecha_paso"];
   const rows = [head];
-  runs.forEach(r => r.steps.forEach((s, i) => rows.push([r.id, r.treeVersion, r.caseId, r.usuario ? r.usuario.nombre : r.tester, r.usuario ? r.usuario.correo : "", r.canal, r.version, r.ambiente, r.start, r.result || "En curso", r.defect, i + 1, s.nodeId, answerText(s), s.expected, s.realNode || s.expected, s.verdict, s.note, s.shots.length, s.porNombre || "", s.at || ""])));
+  runs.forEach(r => r.steps.forEach((s, i) => rows.push([r.id, nombreVersion(r.treeVersion), r.caseId, r.usuario ? r.usuario.nombre : r.tester, r.usuario ? r.usuario.correo : "", r.canal, r.version, r.ambiente, r.start, r.result || "En curso", r.defect, i + 1, s.nodeId, answerText(s), s.expected, s.realNode || s.expected, s.verdict, s.note, s.shots.length, s.porNombre || "", s.at || ""])));
   logEvent("CSV exportado", `${runs.length} pruebas`);
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   download(`salvia_pruebas_${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv");
@@ -898,7 +898,16 @@ window.addEventListener("hashchange", async () => { if (location.hash.startsWith
   await procesarEnlaceAcceso();
   if (!localStorage.getItem(APP_RESET)) { await clearAll(); localStorage.setItem(APP_RESET, "1"); }
   // Carga las pruebas registradas que vienen con la app (evidencias), sin duplicarlas
-  for (const r of (typeof SEED_RUNS !== "undefined" ? SEED_RUNS : [])) { if (!(await DB.get(r.id))) await DB.put(r); }
+  const VIEJA = /\bv0\.6\b|\bv03\b/;
+  for (const r of (typeof SEED_RUNS !== "undefined" ? SEED_RUNS : [])) {
+    const guardada = await DB.get(r.id);
+    if (!guardada) { await DB.put(r); continue; }
+    // las notas guardadas antes del cambio de nombres («v0.6» / «v03») se actualizan con el texto nuevo
+    let cambio = false;
+    if (VIEJA.test(guardada.finalNote || "") && r.finalNote) { guardada.finalNote = r.finalNote; cambio = true; }
+    (guardada.steps || []).forEach((st, i) => { if (VIEJA.test(st.note || "") && r.steps[i] && r.steps[i].note) { st.note = r.steps[i].note; cambio = true; } });
+    if (cambio) { delete guardada.canalOriginal; if (guardada.canal === "Página web" && r.canal === "Chat web") guardada.canal = r.canal; await DB.put(guardada); }
+  }
   // Reanuda automáticamente la última prueba en curso
   await afterLogin();
 })();

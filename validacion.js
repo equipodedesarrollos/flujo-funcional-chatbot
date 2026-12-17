@@ -70,7 +70,7 @@ function valSections(runs, mode) {
     const rows = r.steps.map((s, i) => ({ ...s, n: i + 1 }));
     if (r.draft && r.status === "en curso") rows.push({ ...r.draft, n: r.steps.length + 1, borrador: true });
     return `<div class="vrun">
-      <div class="vrun-head"><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "")}</span> <b>${r.caseId || "Recorrido libre"}</b>${c ? ` · ${esc(c.pasos)}` : ""}
+      <div class="vrun-head"><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${nombreVersion(r.treeVersion)}</span> <b>${r.caseId || "Recorrido libre"}</b>${c ? ` · ${esc(c.pasos)}` : ""}
         <span class="muted small">${esc(r.canal)} · ${esc(r.usuario ? r.usuario.nombre : r.tester || "")} · ${fmtDate(r.start)} · ${r.status === "en curso" ? "en curso" : "resultado: " + esc(r.result || "")}</span></div>
       <table><thead><tr><th>Paso</th><th>Nodo</th><th>Respuesta</th><th>Resultado</th><th>Observación</th><th>Evidencia</th></tr></thead><tbody>
       ${rows.map(s => `<tr><td>${s.n}</td><td><b>${s.nodeId}</b><br><span class="muted small">${esc(nodeName(s.nodeId, r.treeVersion))}</span></td>
@@ -81,7 +81,7 @@ function valSections(runs, mode) {
       </tbody></table></div>`;
   }).join("") : `<p class="muted">Aún no hay pruebas registradas.</p>`;
 
-  const defRows = VAL.defectos.map(d => `<tr><td><b>${d.id}</b>${d.arbol ? `<br><span class="ver anterior">${d.arbol}</span>` : ""}</td><td>${d.caso}</td><td>${d.nodo}</td><td><span class="peso ${d.sev === "Alta" || d.sev === "Crítica" ? "Crítica" : "Moderada"}">${d.sev}</span></td><td>${esc(d.desc)}<br><span class="muted small">${esc(d.evid)}${d.nota ? ` · ${esc(d.nota)}` : ""}</span></td><td>${selEstado(d.id, defMap[d.id] || d.estado, ["Abierto", "En corrección", "Para re-probar", "Cerrado", "No aplica"], "data-def")}</td></tr>`).join("")
+  const defRows = VAL.defectos.map(d => `<tr><td><b>${d.id}</b>${d.arbol ? `<br><span class="ver anterior">${nombreVersion(d.arbol)}</span>` : ""}</td><td>${d.caso}</td><td>${d.nodo}</td><td><span class="peso ${d.sev === "Alta" || d.sev === "Crítica" ? "Crítica" : "Moderada"}">${d.sev}</span></td><td>${esc(d.desc)}<br><span class="muted small">${esc(d.evid)}${d.nota ? ` · ${esc(d.nota)}` : ""}</span></td><td>${selEstado(d.id, defMap[d.id] || d.estado, ["Abierto", "En corrección", "Para re-probar", "Cerrado", "No aplica"], "data-def")}</td></tr>`).join("")
     + st.autoDef.map(s => `<tr><td><b>Paso ${s.n}</b></td><td>${s.run.caseId || "libre"}</td><td>${s.nodeId}</td><td>—</td><td>${esc(s.note || "Marcado «No cumple» en la prueba")}${s.realNode ? `<br><span class="muted small">Debía ir a ${s.expected} y fue a ${s.realNode}</span>` : ""}</td><td><span class="pill Falla">Registrado en prueba</span></td></tr>`).join("");
 
   const sec = (id, title, body, lead = "") => `<section class="card vsec" id="v-${id}"><h2>${title}</h2>${lead ? `<p class="vlead">${lead}</p>` : ""}${body}</section>`;
@@ -95,7 +95,7 @@ function valSections(runs, mode) {
       </div>
       <div class="kpis vk">
         <div class="kpi"><b>${VAL.recorridos.filter(r => r.ok).length}/${VAL.recorridos.length}</b><span>recorridos del proceso OK</span></div>
-        <div class="kpi"><b>${st.pruebas}</b><span>pruebas con el ${TREE_VERSION}${st.anteriores ? ` (+${st.anteriores} del v0.6)` : ""}</span></div>
+        <div class="kpi"><b>${st.pruebas}</b><span>pruebas con la versión final${st.anteriores ? ` (+${st.anteriores} de la primera versión)` : ""}</span></div>
         <div class="kpi"><b>${st.ok} / ${st.ko}</b><span>pasos cumple / no cumple</span></div>
         <div class="kpi"><b>${st.nodos}/${st.totalNodos}</b><span>nodos probados</span></div>
         <div class="kpi"><b>${st.ejec}/${CASES.length}</b><span>casos cerrados</span></div>
@@ -103,11 +103,11 @@ function valSections(runs, mode) {
         <div class="kpi"><b>${st.hzAbiertosCA}</b><span>hallazgos crít./altos abiertos</span></div>
       </div>
       <h3 style="margin-top:6px">Pruebas por canal</h3>
-      <table><thead><tr><th>Canal</th><th>Árbol</th><th>Pruebas</th><th>Pasos</th><th>Cumple</th><th>No cumple</th><th>Nodos probados</th><th>Casos</th></tr></thead><tbody>
+      <table><thead><tr><th>Canal</th><th>Versión</th><th>Pruebas</th><th>Pasos</th><th>Cumple</th><th>No cumple</th><th>Nodos probados</th><th>Casos</th></tr></thead><tbody>
       ${[...new Set(runs.map(r => r.canal + "|" + (esArbolActual(r) ? TREE_VERSION : "v0.6")))].sort((a, b) => b.split("|")[1].localeCompare(a.split("|")[1]) || a.localeCompare(b)).map(k => {
         const [cn, ver] = k.split("|"), actual = ver === TREE_VERSION;
         const rs = runs.filter(r => r.canal === cn && esArbolActual(r) === actual); const ss = rs.flatMap(r => r.steps);
-        return `<tr><td><b>${esc(cn)}</b></td><td><span class="ver ${actual ? "actual" : "anterior"}">${ver}</span></td><td>${rs.length}</td><td>${ss.length}</td><td>${ss.filter(x => x.verdict === "Cumple").length}</td><td>${ss.filter(x => x.verdict === "No cumple").length}</td><td>${new Set(ss.map(x => x.nodeId)).size} de ${actual ? Object.keys(NODES).length : Object.keys(NODES_PREV).length}</td><td>${[...new Set(rs.map(r => r.caseId).filter(Boolean))].join(", ")}</td></tr>`; }).join("")}
+        return `<tr><td><b>${esc(cn)}</b></td><td><span class="ver ${actual ? "actual" : "anterior"}">${nombreVersion(ver)}</span></td><td>${rs.length}</td><td>${ss.length}</td><td>${ss.filter(x => x.verdict === "Cumple").length}</td><td>${ss.filter(x => x.verdict === "No cumple").length}</td><td>${new Set(ss.map(x => x.nodeId)).size} de ${actual ? Object.keys(NODES).length : Object.keys(NODES_PREV).length}</td><td>${[...new Set(rs.map(r => r.caseId).filter(Boolean))].join(", ")}</td></tr>`; }).join("")}
       </tbody></table>
       <p class="vlead" style="margin-top:12px"><b>Recomendación:</b> ${esc(VAL.recomendacion)}</p>`),
     sec("realizadas", "Validaciones realizadas", `<table><thead><tr><th>Fecha</th><th>Validación</th><th>Resultado</th><th>Estado</th></tr></thead><tbody>
@@ -115,16 +115,16 @@ function valSections(runs, mode) {
       "Todo lo revisado sobre el bot y su flujo, en orden de fecha."),
     sec("recorridos", "Recorridos de verificación del árbol", `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
       ${VAL.recorridos.map(r => `<tr><td><b>${r.id}</b></td><td>${esc(r.nombre)}</td><td class="vroute">${esc(r.esperado)}${r.ok ? "" : `<br><span class="muted small">${esc(r.error)}</span>`}</td><td><span class="pill ${r.ok ? "Pasa" : "Falla"}">${r.ok ? "Cumple" : "Falla"}</span></td></tr>`).join("")}</tbody></table>`,
-      `${VAL.recorridos.filter(r => r.ok).length} de ${VAL.recorridos.length} rutas llegan al destino esperado (${VAL.recorridosFecha}). Se ejecutaron con la lógica de esta app para verificar el árbol ${TREE_VERSION}; no reemplazan las pruebas en el bot real, que se registran en «Ejecutar prueba».`),
+      `${VAL.recorridos.filter(r => r.ok).length} de ${VAL.recorridos.length} rutas llegan al destino esperado (${VAL.recorridosFecha}). Se ejecutaron con la lógica de esta app para verificar la versión final del árbol; no reemplazan las pruebas en el bot real, que se registran en «Ejecutar prueba».`),
     sec("criterios", "Criterios de salida", `<table><thead><tr><th>Criterio</th><th>Valor actual</th><th>Meta</th><th>Cumple</th></tr></thead><tbody>
       ${crit.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td><span class="pill ${c[3] ? "Pasa" : "Falla"}">${c[3] ? "Sí" : "No"}</span></td></tr>`).join("")}</tbody></table>`,
       "Se calculan en vivo con las pruebas guardadas en esta app."),
     sec("evidencias", "Evidencias de las pruebas", evid, "Cada paso con su resultado, la observación de la tester y los pantallazos. Haga clic en un pantallazo para verlo completo."),
     sec("defectos", "Defectos encontrados", `<table><thead><tr><th>ID</th><th>Caso</th><th>Nodo</th><th>Severidad</th><th>Descripción</th><th>Estado</th></tr></thead><tbody>${defRows}</tbody></table>`,
       "Incluye los defectos identificados en la revisión y cada paso marcado «No cumple» en la app."),
-    sec("comparacion", "Cambios árbol de decisión funcional", `<table><thead><tr><th>Punto</th><th>Árbol v0.6</th><th>Árbol ${TREE_VERSION}</th><th>Qué cambia en las pruebas</th></tr></thead><tbody>
+    sec("comparacion", "Cambios árbol de decisión funcional", `<table><thead><tr><th>Punto</th><th>Primera versión</th><th>Versión final</th><th>Qué cambia en las pruebas</th></tr></thead><tbody>
       ${VAL.comparacion.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}</tbody></table>`,
-      "Las pruebas del 25 y 26 de noviembre se hicieron con el v0.6. Por eso se conservan como historial y el plan de casos se rehízo para el v03."),
+      "Las pruebas del 25 y 26 de noviembre se hicieron con la primera versión. Por eso se conservan como historial y el plan de casos se rehízo para la versión final."),
     sec("hallazgos", "Hallazgos de la revisión del árbol", `
       ${enApp ? `<div class="vfilter">${["Todos", "Abiertos", "Parcial", "Resuelto"].map(f => `<button class="ptab ${VAL_FILTER === f ? "on" : ""}" data-vfilter="${f}">${f}</button>`).join("")}</div>` : ""}
       <table><thead><tr><th>ID</th><th>Nodo / regla</th><th>Severidad</th><th>Hallazgo</th><th>Estado</th></tr></thead><tbody>
