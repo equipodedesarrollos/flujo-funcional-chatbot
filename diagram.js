@@ -190,7 +190,7 @@ function sidePanel(run, opts = {}) {
     <section class="card mapcard">
       <div class="map-head">
         <h3>Diagrama de flujo · paso a paso</h3>
-        <div class="route-k"><span class="ok">${st.ok} ✓</span><span class="ko">${st.ko} ✗</span><span>${st.shots} 📎</span></div>
+        <div class="route-k">${conteos(st)}</div>
       </div>
       <div class="trail plan-chips">${trail}${opts.finished ? "" : `${trail ? "<i>›</i>" : ""}<span class="pc cur"><small>${run.steps.length + 1}</small>${run.current}</span>`}${opts.finished ? `<i>›</i><span class="pc">FIN</span>` : ""}</div>
       <div class="legend">

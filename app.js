@@ -16,7 +16,7 @@ const FLAG_LABELS = {
 };
 FLAG_LABELS.tercero = "Perfil: tercero";
 
-let VIEW = ["ejecutar", "validacion", "historial", "cobertura", "trazabilidad"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
+let VIEW = ["ejecutar", "validacion", "historial", "cobertura", "seguimiento", "trazabilidad"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "ejecutar";
 let RUN = null;        // ejecución en curso
 let ALL_RUNS = [];     // todas las pruebas guardadas (para comentarios por nodo)
 let DRAFT = null;      // paso en edición
@@ -27,7 +27,7 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), 2600);
 }
 function modal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); }
-function closeModal() { $("#modal").classList.add("hidden"); }
+function closeModal() { if ($("#modal").dataset.bloqueado) return; $("#modal").classList.add("hidden"); }
 function showImage(src) { modal(`<img class="full" src="${src}" alt="Pantallazo">`); }
 /* Cuando la app se abre dentro de un visor embebido (iframe) no hay descargas ni diálogos del navegador: se usan diálogos propios */
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
@@ -128,11 +128,13 @@ async function render() {
   $("#userbox").innerHTML = userBox();
   if (!Auth.user) { app.innerHTML = viewLogin(); bindLogin(); return; }
   Auth.touch();
+  const mc = $("#mi-clave"); if (mc) mc.onclick = () => pedirCambioClave(false);
   const lo = $("#logout"); if (lo) lo.onclick = async () => { saveDraftFields(); if (RUN) await persist(); await Auth.logout(); RUN = null; DRAFT = null; render(); };
   $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === VIEW));
   if (VIEW === "ejecutar") { try { ALL_RUNS = await DB.all(); } catch { ALL_RUNS = []; } }
   if (VIEW === "ejecutar") app.innerHTML = !Auth.can("ejecutar") ? viewSoloConsulta() : RUN ? (RUN.current === "FIN" ? viewFinish() : viewRun()) : viewSetup();
   if (VIEW === "trazabilidad") app.innerHTML = await viewTrazabilidad();
+  if (VIEW === "seguimiento") app.innerHTML = await viewSeguimiento();
   if (VIEW === "validacion") app.innerHTML = await viewValidacion();
   if (VIEW === "historial") app.innerHTML = await viewHistory();
   if (VIEW === "cobertura") app.innerHTML = await viewCoverage();
@@ -141,6 +143,9 @@ async function render() {
   bindPanel();
   if (VIEW === "validacion") bindValidacion();
   if (VIEW === "trazabilidad") bindTrazabilidad();
+  if (VIEW === "seguimiento") bindSeguimiento();
+  const tabAct = $(".tab.active"); if (tabAct) { const nav = tabAct.parentElement; if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = tabAct.offsetLeft - (nav.clientWidth - tabAct.offsetWidth) / 2; }
+  const chipCur = $(".rb-chips .cur"); if (chipCur) { const box = chipCur.parentElement; box.scrollLeft = chipCur.offsetLeft - box.clientWidth / 2; }
   if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "Na") : RUN.current); }
 }
 
@@ -264,6 +269,29 @@ function statusBar() {
   <div id="case-detail" class="${RUN._showCase ? "" : "hidden"}">${caseBox(c)}</div>`;
 }
 
+/* Barra fija de la prueba en curso: caso, ruta esperada con avance, conteos y acciones */
+function runBar(finished) {
+  const st = runStats(RUN), c = findCase(RUN.caseId);
+  const plan = caseRouteList(c);
+  const visited = {};
+  RUN.steps.forEach(s => visited[s.nodeId] = visited[s.nodeId] === "ko" || s.verdict === "No cumple" ? "ko" : "ok");
+  const chips = plan.length ? plan : [...new Set([...RUN.steps.map(s => s.nodeId), ...(finished ? [] : [RUN.current])])];
+  const pctRuta = plan.length ? Math.round(plan.filter(id => visited[id]).length / plan.length * 100) : null;
+  const flags = Object.keys(RUN.flags).filter(f => f !== "prioridad1");
+  return `<div class="runbar">
+    <div class="rb-case"><span>Caso</span><b>${c ? c.id : "Libre"}</b>${c ? `<button class="link" id="toggle-case">${RUN._showCase ? "ocultar" : "ver detalle"}</button>` : ""}</div>
+    <div class="rb-route">
+      <div class="rb-head"><span>${finished ? "Recorrido terminado" : `Paso ${RUN.steps.length + 1} · ${esc(stageName(RUN.current) || "")}`}</span>
+        ${pctRuta !== null ? `<b>${pctRuta}% de la ruta del caso</b>` : `<b>Recorrido libre</b>`}
+        ${flags.map(f => `<span class="flag">${FLAG_LABELS[f] || f}</span>`).join("")}</div>
+      <div class="rb-chips">${chips.map((id, i) => `${i ? "<i>›</i>" : ""}<span class="pc ${!finished && id === RUN.current ? "cur" : visited[id] || ""}">${id}</span>`).join("")}</div>
+    </div>
+    <div class="rb-k" >${conteos(st)}</div>
+    <button class="btn small rb-new" id="new-run">+ Nueva</button>
+  </div>
+  <div id="case-detail" class="${RUN._showCase ? "" : "hidden"}">${caseBox(c)}</div>`;
+}
+
 /* --- recorrido */
 function viewRun() {
   const node = NODES[RUN.current];
@@ -286,20 +314,19 @@ function viewRun() {
   } else {
     answerHtml = `<div class="opts">${node.opts.map(o => {
       const sel = d.selected.includes(o.label);
-      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}">${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
+      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}"><kbd class="okey">${node.opts.indexOf(o) + 1}</kbd>${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
     }).join("")}</div>
     ${node.multi ? `<p class="muted small">Puede elegir varias · ${esc(node.rutaTexto)}</p>` : ""}`;
   }
   const realOpts = ["", ...NODE_ORDER, "FIN"].map(id => `<option value="${id}" ${d.realNode === id ? "selected" : ""}>${id ? esc(nodeLabel(id)) : "— Igual al esperado —"}</option>`).join("");
 
   return `
-  ${cycleBar(RUN.current, RUN.steps)}
-  ${statusBar()}
+  ${runBar(false)}
   <div class="run-grid">
     <section class="card step">
       <div class="node-head">
         <span class="node-id">${RUN.current}</span>
-        <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · paso ${RUN.steps.length + 1}</div></div>
+        <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · ${esc(stageName(RUN.current))}</div></div>
       </div>
       <div class="bubble"><span class="bubble-lbl">El bot debe decir</span>${esc(node.msg)}</div>
       <details class="meta-d"><summary>Regla y dato a verificar</summary>
@@ -318,8 +345,8 @@ function viewRun() {
       <div class="stepblock">
         <div class="section-title"><span>2</span>¿El bot cumple?</div>
         <div class="verdict">
-          <button class="vbtn ok ${d.verdict === "Cumple" ? "sel" : ""}" data-v="Cumple">✓ Cumple</button>
-          <button class="vbtn ko ${d.verdict === "No cumple" ? "sel" : ""}" data-v="No cumple">✗ No cumple</button>
+          <button class="vbtn ok ${d.verdict === "Cumple" ? "sel" : ""}" data-v="Cumple">Cumple</button>
+          <button class="vbtn ko ${d.verdict === "No cumple" ? "sel" : ""}" data-v="No cumple">No cumple</button>
         </div>
         ${d.verdict === "No cumple" ? `
           <div class="form" style="margin-top:10px">
@@ -331,7 +358,7 @@ function viewRun() {
       <div class="stepblock">
         <div class="section-title"><span>3</span>Evidencia</div>
         <div class="evid" id="dropzone">
-          <button class="btn primary" id="btn-attach">📎 Adjuntar pantallazo</button>
+          <button class="btn primary" id="btn-attach">Adjuntar pantallazo</button>
           <input type="file" id="file" accept="image/*" multiple hidden>
           <div class="muted small">o pegue con Ctrl + V / arrastre la imagen aquí</div>
           ${d.shots.length ? `<div class="thumbs">${d.shots.map((s, i) => `<div class="thumb"><img src="${s.data}" data-full="${i}" alt="Pantallazo ${i + 1}"><button data-del="${i}" title="Quitar">×</button></div>`).join("")}</div>` : ""}
@@ -341,13 +368,14 @@ function viewRun() {
       </div>
 
       <div class="stepblock">
-        <details class="node-hist" open><summary>Pruebas y comentarios de ${RUN.current} en el flujo</summary>${nodeHistory(RUN.current)}</details>
+        <details class="node-hist"><summary>Pruebas y comentarios de ${RUN.current} en el flujo</summary>${nodeHistory(RUN.current)}</details>
       </div>
 
-      <div class="actions">
+      <div class="actions sticky-actions">
         <button class="btn ghost" id="btn-undo" ${RUN.steps.length ? "" : "disabled"}>↶ Deshacer</button>
         <button class="btn ghost danger" id="btn-end">Terminar aquí</button>
         <span class="spacer"></span>
+        <span class="kbd-hint" title="Atajos de teclado"><kbd>1</kbd>–<kbd>9</kbd> respuesta · <kbd>C</kbd> cumple · <kbd>N</kbd> no cumple · <kbd>Enter</kbd> guardar</span>
         <button class="btn primary big" id="btn-next">Guardar y continuar →</button>
       </div>
     </section>
@@ -401,8 +429,7 @@ function viewFinish() {
   if (!RUN.result) RUN.result = auto;
   const c = findCase(RUN.caseId);
   return `
-  ${cycleBar("FIN", RUN.steps)}
-  ${statusBar()}
+  ${runBar(true)}
   <div class="run-grid">
     <section class="card step stack">
       <div class="done-head ${auto}"><div class="big-ico">${auto === "Pasa" ? "✓" : "✗"}</div>
@@ -417,7 +444,7 @@ function viewFinish() {
         <label class="f full">Conclusión <textarea id="final-note">${esc(RUN.finalNote || "")}</textarea></label>
       </div>
       <div class="evid" id="dropzone">
-        <button class="btn primary" id="btn-attach">📎 Adjuntar pantallazo final</button>
+        <button class="btn primary" id="btn-attach">Adjuntar pantallazo final</button>
         <input type="file" id="file" accept="image/*" multiple hidden>
         ${(RUN.finalShots || []).length ? `<div class="thumbs">${RUN.finalShots.map((s, i) => `<div class="thumb"><img src="${s.data}" data-full="${i}"><button data-del="${i}">×</button></div>`).join("")}</div>` : ""}
       </div>
@@ -450,22 +477,22 @@ async function viewHistory() {
       ${Auth.can("admin") ? `<label class="btn small">Importar respaldo<input type="file" id="imp-json" accept=".json" hidden></label>
       <button class="btn small danger" id="clear-all">Limpiar todo</button>` : ""}
     </div>
-    <table>
-      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>✓ / ✗</th><th>📎</th><th>Resultado</th><th></th></tr></thead>
+    <table class="hist">
+      <thead><tr><th>Fecha</th><th>Árbol</th><th>Caso</th><th>Registrada por</th><th>Canal</th><th>Pasos</th><th>Cumple / No</th><th>Pantallazos</th><th>Resultado</th><th></th></tr></thead>
       <tbody>
         ${runs.map(r => { const s = runStats(r); return `<tr>
-          <td>${fmtDate(r.start)}</td>
+          <td class="h-fecha">${(() => { const d = new Date(r.start); return `<b>${d.getDate()} ${["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]} ${d.getFullYear()}</b><span>${d.toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>`; })()}</td>
           <td><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "—")}</span></td>
           <td>${r.caseId || "<span class='muted'>libre</span>"}</td>
           <td>${esc(r.usuario ? r.usuario.nombre : r.tester)}${r.usuario ? `<br><span class="muted small">${esc(r.usuario.rol)}</span>` : ""}</td><td>${esc(r.canal)}</td>
-          <td>${r.steps.map(x => x.nodeId).join(" › ")}</td>
-          <td>${s.ok} / ${s.ko}</td><td>${s.shots}</td>
+          <td><div class="h-ruta">${r.steps.slice(0, 6).map(x => `<span class="${x.verdict === "No cumple" ? "ko" : x.verdict === "Cumple" ? "ok" : ""}">${x.nodeId}</span>`).join("")}${r.steps.length > 6 ? `<span class="mas">+${r.steps.length - 6}</span>` : ""}</div></td>
+          <td class="h-num"><span class="ok">${s.ok}</span> / <span class="ko">${s.ko}</span></td><td class="h-num">${s.shots}</td>
           <td>${r.status === "en curso" ? `<span class="pill curso">En curso</span>` : `<span class="pill ${r.result}">${r.result}</span>`}</td>
-          <td class="row">
+          <td class="h-acts">
             ${r.status === "en curso" && esArbolActual(r) && Auth.can("ejecutar") && (Auth.can("admin") || (r.usuario && r.usuario.correo === Auth.user.correo)) ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
             <button class="btn small" data-detail="${r.id}">Ver</button>
             ${Auth.can("exportar") ? `<button class="btn small" data-report="${r.id}">Informe</button>` : ""}
-            ${Auth.can("eliminar", r) ? `<button class="btn small danger" data-delete="${r.id}">Eliminar</button>` : ""}
+            ${Auth.can("eliminar", r) ? `<button class="btn small danger icono" data-delete="${r.id}" title="Eliminar esta prueba" aria-label="Eliminar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>` : ""}
           </td></tr>`; }).join("")}
       </tbody>
     </table>
@@ -491,7 +518,7 @@ async function viewCoverage() {
   return `
   <div class="stack">
     <section class="card">
-      <h2>Cobertura del ${TREE_LABEL}</h2>
+      <h2>Pruebas a desarrollar</h2>
       ${anteriores ? `<p class="muted">${anteriores} prueba${anteriores === 1 ? "" : "s"} del árbol anterior (v0.6) se conservan en el Historial y no cuentan aquí: los nodos cambiaron.</p>` : ""}
       <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="kpi"><b>${covered}/${NODE_ORDER.length}</b><span>Nodos recorridos</span></div>
@@ -504,7 +531,7 @@ async function viewCoverage() {
     <section class="card">
       <h3>Nodos del árbol</h3>
       <p class="muted">Verde: recorrido y cumple · Rojo: al menos un «No cumple» · Blanco: sin recorrer.</p>
-      <div class="nodegrid">${NODE_ORDER.map(id => { const v = visits[id]; return `<div class="nodechip ${v.ko ? "ko" : v.n ? "ok" : ""}"><b>${id}</b>${esc(NODES[id].nombre)}<div class="muted">${v.n} visitas${v.ko ? ` · ${v.ko} ✗` : ""}</div></div>`; }).join("")}</div>
+      <div class="nodegrid">${NODE_ORDER.map(id => { const v = visits[id]; return `<div class="nodechip ${v.ko ? "ko" : v.n ? "ok" : ""}" title="${esc(NODES[id].nombre)}"><div class="nc-top"><b>${id}</b><span class="nc-n">${v.n ? `${v.n} visita${v.n === 1 ? "" : "s"}` : "sin recorrer"}${v.ko ? ` · ${v.ko} no cumple` : ""}</span></div><span class="nc-name">${esc(NODES[id].nombre)}</span><small>${esc(stageName(id) || "")}</small></div>`; }).join("")}</div>
     </section>
     <section class="card">
       <h3>Casos por módulo</h3>
@@ -719,7 +746,7 @@ function bindView() {
     RUN = null; DRAFT = null; VIEW = "ejecutar"; render();
     toast("La prueba anterior quedó guardada «en curso» en el Historial");
   };
-  const tc = $("#toggle-case"); if (tc) tc.onclick = () => { RUN._showCase = !RUN._showCase; $("#case-detail").classList.toggle("hidden"); };
+  const tc = $("#toggle-case"); if (tc) tc.onclick = () => { RUN._showCase = !RUN._showCase; $("#case-detail").classList.toggle("hidden"); tc.textContent = RUN._showCase ? "ocultar" : "ver detalle"; };
 }
 
 /* ------------------------------------------------------------------ detalle, informe, CSV */
@@ -804,6 +831,18 @@ $(".modal-close").onclick = closeModal;
 $("#modal").onclick = (e) => { if (e.target.id === "modal") closeModal(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
+/* Atajos al ejecutar una prueba: 1–9 elige la respuesta, C/N marca el resultado y Enter guarda */
+document.addEventListener("keydown", (e) => {
+  if (VIEW !== "ejecutar" || !RUN || RUN.current === "FIN" || !$("#btn-next")) return;
+  if (!$("#modal").classList.contains("hidden") || e.altKey || e.metaKey) return;
+  const enCampo = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+  if (e.key === "Enter" && (!enCampo || e.ctrlKey)) { e.preventDefault(); $("#btn-next").click(); return; }
+  if (enCampo || e.ctrlKey) return;
+  if (/^[1-9]$/.test(e.key)) { const b = $$("[data-opt]")[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } }
+  else if (e.key.toLowerCase() === "c") { e.preventDefault(); $("[data-v='Cumple']")?.click(); }
+  else if (e.key.toLowerCase() === "n") { e.preventDefault(); $("[data-v='No cumple']")?.click(); }
+});
+
 /* Limpieza única al instalar esta versión: deja el sistema vacío para diligenciar de nuevo */
 const APP_RESET = "salvia-reset-2026-11-25b";
 async function clearAll() {
@@ -815,7 +854,11 @@ async function clearAll() {
 
 Auth.load();
 render();
+// un enlace de acceso abierto en una pestaña donde la app ya estaba abierta
+window.addEventListener("hashchange", async () => { if (location.hash.startsWith("#acceso=")) { await procesarEnlaceAcceso(); render(); } });
 (async () => {
+  await asegurarAdmin();
+  await procesarEnlaceAcceso();
   if (!localStorage.getItem(APP_RESET)) { await clearAll(); localStorage.setItem(APP_RESET, "1"); }
   // Carga las pruebas registradas que vienen con la app (evidencias), sin duplicarlas
   for (const r of (typeof SEED_RUNS !== "undefined" ? SEED_RUNS : [])) { if (!(await DB.get(r.id))) await DB.put(r); }
@@ -825,6 +868,11 @@ render();
 
 /* Al ingresar, retoma la última prueba en curso de esa persona */
 async function afterLogin() {
+  // quien entra con clave temporal debe cambiarla antes de seguir
+  if (Auth.user && Auth.user.correo) {
+    const u = await DB.users.get(Auth.user.correo);
+    if (u && u.debeCambiar) { await render(); return pedirCambioClave(true); }
+  }
   if (Auth.user && Auth.can("ejecutar") && !RUN) {
     const open = (await DB.all()).filter(r => r.status === "en curso" && esArbolActual(r) && r.usuario && r.usuario.correo === Auth.user.correo)
       .sort((a, b) => b.start.localeCompare(a.start))[0];

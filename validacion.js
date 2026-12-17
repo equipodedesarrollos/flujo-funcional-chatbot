@@ -3,11 +3,13 @@
    Las cifras de pruebas se calculan en vivo con lo registrado en la app; la cobertura
    y los criterios solo cuentan las pruebas hechas con el árbol vigente. */
 
+// El estado de hallazgos y defectos se guarda por navegador, para no tocar los datos base
 const HZ_KEY = "salvia-hz-estado", DEF_KEY = "salvia-def-estado";
 const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
 const saveMap = (k, m) => { try { localStorage.setItem(k, JSON.stringify(m)); } catch {} };
 let VAL_FILTER = "Todos";
 
+// Hallazgos con el estado que haya cambiado el equipo encima del estado original
 function hzList() {
   const m = loadMap(HZ_KEY);
   return VAL.hallazgos.map(h => ({ ...h, estado: m[h.id] || h.estado }));
@@ -15,6 +17,7 @@ function hzList() {
 
 const DEF_CERRADOS = ["Cerrado", "No aplica"];
 
+// Cifras del tablero: solo cuentan las pruebas hechas con el árbol vigente
 function valStats(todas) {
   const runs = todas.filter(esArbolActual);
   const steps = runs.flatMap(r => r.steps.map((s, i) => ({ ...s, run: r, n: i + 1 })));
@@ -36,6 +39,7 @@ function valStats(todas) {
   };
 }
 
+// Criterios de salida del plan: [criterio, valor actual, meta, cumple]
 function valCriteria(st) {
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
   return [
@@ -48,6 +52,37 @@ function valCriteria(st) {
   ];
 }
 
+/* Mejoras del árbol frente al anterior y hallazgos altos que siguen sin decidir */
+function mejorasYPendientes(hz) {
+  const mejoras = VAL.justificacion.filter(j => !/pendiente/i.test(j[0]));
+  const abiertos = hz.filter(h => !["Resuelto", "Aceptado"].includes(h.estado));
+  const altos = abiertos.filter(h => ["Crítica", "Alta"].includes(h.sev));
+  const otros = abiertos.length - altos.length;
+  const nodos = t => [...new Set((t.match(/\b(?:N\d+a?|RC\d+[a-z]?|E\d+a?|HG|HD|DEF-\d+)\b/g) || []))];
+  const primeraFrase = t => (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0];
+  return `<div class="mp">
+    <div class="mp-col mp-ok">
+      <div class="mp-head"><div><b>Lo que mejora</b><span>${mejoras.length} cambios a favor de quien reporta</span></div></div>
+      ${mejoras.map((m, i) => `<div class="mp-item">
+        <span class="mp-n">${i + 1}</span>
+        <div><b>${esc(m[0])}</b><p>${esc(m[1])}</p>
+        ${nodos(m[1]).length ? `<div class="mp-tags">${nodos(m[1]).map(n => `<span>${n}</span>`).join("")}</div>` : ""}</div>
+      </div>`).join("")}
+    </div>
+    <div class="mp-col mp-pend">
+      <div class="mp-head"><div><b>Lo que falta decidir</b><span>${altos.length ? `${altos.length} hallazgo${altos.length > 1 ? "s" : ""} de severidad alta sin resolver` : "No hay hallazgos altos abiertos"}</span></div></div>
+      ${altos.map(h => `<div class="mp-item">
+        <span class="mp-id">${h.id}</span>
+        <div><b>${esc(primeraFrase(h.hallazgo))}</b>
+        <p><span class="mp-lbl">Propuesta</span> ${esc(h.reco)}</p>
+        <div class="mp-tags"><span class="mp-sev">${h.sev}</span>${h.nodo.split(/,\s*/).map(n => `<span>${esc(n)}</span>`).join("")}<span class="mp-st">${esc(h.estado)}</span></div></div>
+      </div>`).join("")}
+      ${otros ? `<a class="mp-more" href="#v-hallazgos" data-vgo="Abiertos">Ver también ${otros} hallazgo${otros > 1 ? "s" : ""} de severidad media o baja →</a>` : ""}
+    </div>
+  </div>`;
+}
+
+// Arma todas las secciones. mode "app" agrega filtros y selectores; "informe" es para descargar
 function valSections(runs, mode) {
   const enApp = mode === "app", app = enApp && Auth.can("estado");
   const st = valStats(runs);
@@ -108,7 +143,7 @@ function valSections(runs, mode) {
     sec("realizadas", "Validaciones realizadas", `<table><thead><tr><th>Fecha</th><th>Validación</th><th>Resultado</th><th>Estado</th></tr></thead><tbody>
       ${VAL.validaciones.map(v => `<tr><td>${v[0]}</td><td><b>${esc(v[1])}</b></td><td>${esc(v[2])}</td><td><span class="pill ${v[3] === "Falla" ? "Falla" : v[3] === "Cumple" || v[3] === "Completada" || v[3] === "Analizado" || v[3] === "Sin cambios" ? "Pasa" : "curso"}">${v[3]}</span></td></tr>`).join("")}</tbody></table>`,
       "Todo lo revisado sobre el bot y su flujo, en orden de fecha."),
-    sec("recorridos", `Recorridos de verificación del ${TREE_LABEL}`, `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
+    sec("recorridos", "Recorridos de verificación del árbol", `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
       ${VAL.recorridos.map(r => `<tr><td><b>${r.id}</b></td><td>${esc(r.nombre)}</td><td class="vroute">${esc(r.esperado)}${r.ok ? "" : `<br><span class="muted small">${esc(r.error)}</span>`}</td><td><span class="pill ${r.ok ? "Pasa" : "Falla"}">${r.ok ? "Cumple" : "Falla"}</span></td></tr>`).join("")}</tbody></table>`,
       `${VAL.recorridos.filter(r => r.ok).length} de ${VAL.recorridos.length} rutas llegan al destino esperado (${VAL.recorridosFecha}). Se ejecutaron con la lógica de esta app para verificar el árbol ${TREE_VERSION}; no reemplazan las pruebas en el bot real, que se registran en «Ejecutar prueba».`),
     sec("criterios", "Criterios de salida", `<table><thead><tr><th>Criterio</th><th>Valor actual</th><th>Meta</th><th>Cumple</th></tr></thead><tbody>
@@ -117,7 +152,7 @@ function valSections(runs, mode) {
     sec("evidencias", "Evidencias de las pruebas", evid, "Cada paso con su resultado, la observación de la tester y los pantallazos. Haga clic en un pantallazo para verlo completo."),
     sec("defectos", "Defectos encontrados", `<table><thead><tr><th>ID</th><th>Caso</th><th>Nodo</th><th>Severidad</th><th>Descripción</th><th>Estado</th></tr></thead><tbody>${defRows}</tbody></table>`,
       "Incluye los defectos identificados en la revisión y cada paso marcado «No cumple» en la app."),
-    sec("comparacion", `Cambios del árbol v0.6 al ${TREE_VERSION}`, `<table><thead><tr><th>Punto</th><th>Árbol v0.6</th><th>Árbol ${TREE_VERSION}</th><th>Qué cambia en las pruebas</th></tr></thead><tbody>
+    sec("comparacion", "Cambios árbol de decisión funcional", `<table><thead><tr><th>Punto</th><th>Árbol v0.6</th><th>Árbol ${TREE_VERSION}</th><th>Qué cambia en las pruebas</th></tr></thead><tbody>
       ${VAL.comparacion.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}</tbody></table>`,
       "Las pruebas del 25 y 26 de noviembre se hicieron con el v0.6. Por eso se conservan como historial y el plan de casos se rehízo para el v03."),
     sec("hallazgos", "Hallazgos de la revisión del árbol", `
@@ -125,7 +160,7 @@ function valSections(runs, mode) {
       <table><thead><tr><th>ID</th><th>Nodo / regla</th><th>Severidad</th><th>Hallazgo</th><th>Recomendación</th><th>Estado</th></tr></thead><tbody>
       ${shown.map(h => `<tr><td><b>${h.id}</b></td><td>${esc(h.nodo)}</td><td><span class="peso ${["Crítica", "Alta"].includes(h.sev) ? "Crítica" : "Moderada"}">${h.sev}</span></td><td>${esc(h.hallazgo)}</td><td>${esc(h.reco)}${h.nota ? `<br><span class="muted small">${esc(h.nota)}</span>` : ""}</td><td>${selEstado(h.id, h.estado, ["Abierto", "Parcial", "Resuelto", "Aceptado"], "data-hz")}</td></tr>`).join("")}</tbody></table>`,
       `${st.hzResueltos} resueltos de ${VAL.hallazgos.length}. ${app ? "Cambie el estado cuando el equipo resuelva o acepte un hallazgo; queda guardado en este navegador." : ""}`),
-    sec("justificacion", `Qué mejora el ${TREE_VERSION} y qué queda pendiente`, `<div class="vjust">${VAL.justificacion.map(j => `<div><b>${esc(j[0])}</b><p>${esc(j[1])}</p></div>`).join("")}</div>`,
+    sec("justificacion", `Qué mejora el ${TREE_VERSION} y qué queda pendiente`, mejorasYPendientes(hz),
       "Lectura del árbol frente al anterior, para decidir qué validar con los equipos psicosocial y jurídico antes de implementarlo."),
     sec("recomendaciones", "Recomendaciones y próximos pasos", `<ol class="vreco">${VAL.recomendaciones.map(r => `<li>${esc(r)}</li>`).join("")}</ol>`),
   ].join("");
@@ -133,7 +168,7 @@ function valSections(runs, mode) {
 
 async function viewValidacion() {
   const runs = await DB.all();
-  const nav = [["estado", "Estado"], ["realizadas", "Validaciones realizadas"], ["recorridos", "Recorridos del árbol"], ["criterios", "Criterios de salida"], ["evidencias", "Evidencias"], ["defectos", "Defectos"], ["comparacion", "Cambios v0.6 → v03"], ["hallazgos", "Hallazgos"], ["justificacion", "Justificación"], ["recomendaciones", "Recomendaciones"]];
+  const nav = [["estado", "Estado"], ["realizadas", "Validaciones realizadas"], ["recorridos", "Recorridos del árbol"], ["criterios", "Criterios de salida"], ["evidencias", "Evidencias"], ["defectos", "Defectos"], ["comparacion", "Cambios árbol de decisión"], ["hallazgos", "Hallazgos"], ["justificacion", "Mejoras y pendientes"], ["recomendaciones", "Recomendaciones"]];
   return `<div class="vgrid">
     <aside class="card vnav">
       <h3>Validación del bot</h3>
@@ -144,6 +179,7 @@ async function viewValidacion() {
   </div>`;
 }
 
+// Eventos: menú lateral, filtros, cambios de estado y descarga del informe
 function bindValidacion() {
   $$("[data-vnav]").forEach(a => a.onclick = (e) => { e.preventDefault(); const el = document.getElementById("v-" + a.dataset.vnav); if (el) window.scrollTo({ top: el.offsetTop - 130, behavior: "smooth" }); });
   $$("[data-hz]").forEach(s => s.onchange = async () => {
@@ -156,6 +192,7 @@ function bindValidacion() {
     m[s.dataset.def] = s.value; saveMap(DEF_KEY, m);
     await logEvent("Estado de defecto cambiado", `${s.dataset.def}: ${antes} → ${s.value}`); render(); toast("Estado del defecto actualizado");
   });
+  $$("[data-vgo]").forEach(a => a.onclick = (e) => { e.preventDefault(); VAL_FILTER = a.dataset.vgo; render().then(() => document.getElementById("v-hallazgos")?.scrollIntoView({ behavior: "smooth", block: "start" })); });
   $$("[data-vfilter]").forEach(b => b.onclick = () => { VAL_FILTER = b.dataset.vfilter; const y = window.scrollY; render().then(() => window.scrollTo(0, y)); });
   const rep = $("#val-report"); if (rep) rep.onclick = async () => {
     const runs = await DB.all();
@@ -169,9 +206,9 @@ function bindValidacion() {
       .vshot{max-width:260px;max-height:360px;display:block;margin:4px 0;border:1px solid #ddd}
       .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;text-align:center}.kpi{background:#f8f4fa;border-radius:8px;padding:8px}.kpi b{display:block;font-size:18px;color:#3e0b47}.kpi span{font-size:10px;color:#6d6472}
       .verdict-box{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#fde8e6;margin-bottom:10px}.verdict-box.ok{background:#e4f5eb}.vb-ico{font-size:22px;font-weight:bold}
-      .vjust div{margin:8px 0}.vjust p{margin:2px 0} tr{page-break-inside:avoid} .vrun-head{margin:10px 0 4px}
+      .mp{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mp-col{border:1px solid #ddd;border-radius:10px}.mp-head{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #ddd}.mp-head span{display:block;font-size:11px;color:#666}.mp-ic{display:none!important}.mp-item{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #eee}.mp-item p{margin:3px 0 0}.mp-n{display:none}.mp-id{font-weight:700;color:#9c2c25}.mp-tags span{font-size:10px;border:1px solid #ccc;border-radius:8px;padding:0 5px;margin-right:3px}.mp-lbl{font-weight:700;font-size:10px}.mp-more{display:none} tr{page-break-inside:avoid} .vrun-head{margin:10px 0 4px}
     </style></head><body>
-    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">${TREE_LABEL} · generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")}</div></div></header>
+    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">Generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")}</div></div></header>
     ${valSections(runs, "report")}</body></html>`;
     download(`Validacion_chatbot_SALVIA_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
   };
