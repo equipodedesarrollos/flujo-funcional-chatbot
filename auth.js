@@ -117,32 +117,32 @@ async function eventosDe(runId) {
 let LOGIN_MSG = "", LOGIN_OK = "";
 
 function viewLogin() {
-  // Pantalla de ingreso a pantalla completa: presentación de la plataforma a la izquierda y formulario a la derecha
-  const arbol = typeof TREE_LABEL !== "undefined" ? TREE_LABEL : "";
+  // Pantalla de ingreso: presentación de la plataforma a la izquierda y formulario a la derecha
   return `<div class="login-wrap">
     <div class="login-split">
       <aside class="login-marca">
         <img src="isotipo-blanco.png" alt="" class="lm-isotipo" aria-hidden="true">
         <div class="lm-top">
           <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
-          <h2>Plataforma de gestión de pruebas Chatbot</h2>
+          <h2>Plataforma de gestión de pruebas <em>Chatbot</em></h2>
           <p class="lm-txt">Ejecución y seguimiento de las pruebas funcionales del chatbot SALVIA en WhatsApp y chat web.</p>
         </div>
-        <ol class="lm-pasos">
+        <ul class="lm-pasos">
           <li><b>Ejecute</b><span>Recorra el árbol nodo por nodo mientras conversa con el bot.</span></li>
           <li><b>Evidencie</b><span>Marque si cumple y adjunte el pantallazo de cada paso.</span></li>
-          <li><b>Haga seguimiento</b><span>Consulte métricas, hallazgos y la bitácora de cada persona.</span></li>
-        </ol>
-        <div class="lm-pie"><span>Árbol vigente</span><b>${esc(arbol.replace(/^Árbol\s*/, ""))}</b></div>
+          <li><b>Haga seguimiento</b><span>Consulte métricas, hallazgos y la bitácora del equipo.</span></li>
+        </ul>
       </aside>
       <section class="login" id="login-card">
         <img src="logo-salvia.png" alt="SALVIA" class="login-logo">
-        <h2>Ingresar</h2>
-        <p class="muted">Use el correo y la clave que le asignó el administrador.</p>
+        <p class="login-hola">Le damos la bienvenida</p>
+        <h2>Ingrese a la plataforma</h2>
         ${LOGIN_OK ? `<p class="login-ok">${esc(LOGIN_OK)}</p>` : ""}
         <form id="login" class="form" autocomplete="on">
-          <label class="f full">Correo <input name="correo" type="email" required autocomplete="username" placeholder="nombre@entidad.gov.co"></label>
-          <label class="f full">Clave <input name="clave" type="password" minlength="4" required autocomplete="current-password" placeholder="Su clave"></label>
+          <label class="f full">Correo <input name="correo" type="email" required autocomplete="username" placeholder="nombre@salvia.gov.co"></label>
+          <label class="f full">Clave
+            <span class="clave-wrap"><input name="clave" type="password" minlength="4" required autocomplete="current-password" placeholder="Su clave">
+            <button type="button" class="ver-clave" id="ver-clave" aria-label="Mostrar la clave">Mostrar</button></span></label>
           ${LOGIN_MSG ? `<p class="login-msg full">${esc(LOGIN_MSG)}</p>` : ""}
           <div class="full"><button class="btn primary big" type="submit">Entrar</button></div>
         </form>
@@ -152,11 +152,18 @@ function viewLogin() {
           Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
       </section>
     </div>
-    <p class="login-legal">Oficina de Desarrollos SALVIA · Uso interno del equipo de pruebas</p>
+    <p class="login-legal">Oficina de Desarrollos SALVIA</p>
   </div>`;
 }
 
 function bindLogin() {
+  const vc = $("#ver-clave");
+  if (vc) vc.onclick = () => {
+    const inp = vc.previousElementSibling, ver = inp.type === "password";
+    inp.type = ver ? "text" : "password";
+    vc.textContent = ver ? "Ocultar" : "Mostrar";
+    vc.setAttribute("aria-label", ver ? "Ocultar la clave" : "Mostrar la clave");
+  };
   const f = $("#login");
   if (f) f.onsubmit = async (e) => {
     e.preventDefault();

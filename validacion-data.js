@@ -3,7 +3,7 @@
    los recorridos automáticos, los defectos y las recomendaciones. */
 const VAL = {
  "fecha": "17-dic-2026",
- "recomendacion": "Implementar en el bot el árbol v03 (15-12-2026) y repetir las pruebas por canal con el plan de 58 casos. Antes de salir a producción hay que resolver los defectos del chat web (DEF-003, DEF-004 y DEF-006: el v03 prohíbe el formulario previo) y los 4 hallazgos altos de la revisión del v03, en especial el documento obligatorio en la ruta crítica (HZ3-01) y las reglas globales que el v03 ya no define (HZ3-06).",
+ "recomendacion": "Implementar en el bot el árbol v03 y repetir las pruebas por canal con el plan de 58 casos. Antes de salir a producción hay que resolver los defectos del chat web (DEF-003, DEF-004 y DEF-006: el v03 prohíbe el formulario previo) y los 4 hallazgos altos de la revisión del v03, en especial el documento obligatorio en la ruta crítica (HZ3-01) y las reglas globales que el v03 ya no define (HZ3-06).",
  "defectos": [
   {
    "id": "DEF-001",
@@ -444,7 +444,7 @@ const VAL = {
   ],
   [
    "17-dic-2026",
-   "Carga del árbol v03 (15-12-2026) en la plataforma",
+   "Carga del árbol v03 en la plataforma",
    "53 nodos del catálogo y del diagrama final (PDF). Se corrigió en la carga la separación de opciones de N3 y N3a. Las 10 pruebas anteriores quedan como historial del árbol v0.6.",
    "Completada"
   ],

@@ -119,7 +119,7 @@ async function viewSeguimiento() {
         ${Auth.can("exportar") ? `<button class="btn small" id="seg-csv">Exportar métricas (CSV)</button>` : ""}</div>
       <div class="seg-filtros">
         <label class="f">Árbol <select id="sf-arbol">
-          <option value="actual" ${f.arbol === "actual" ? "selected" : ""}>${TREE_LABEL}</option>
+          <option value="actual" ${f.arbol === "actual" ? "selected" : ""}>Árbol actual</option>
           <option value="anterior" ${f.arbol === "anterior" ? "selected" : ""}>Árbol anterior (v0.6)</option>
           <option value="todos" ${f.arbol === "todos" ? "selected" : ""}>Todos</option></select></label>
         <label class="f">Canal <select id="sf-canal"><option value="">Todos</option>${canales.map(c => `<option ${c === f.canal ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
