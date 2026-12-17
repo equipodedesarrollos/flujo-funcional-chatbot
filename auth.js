@@ -4,10 +4,23 @@
    PBKDF2 con sal; nunca en texto plano. La bitácora se exporta junto con el respaldo. */
 
 const ROLES = {
+  "Administrador": "Crea y administra usuarios; puede todo",
+  "Coordinación": "Registra pruebas, importa, limpia y crea usuarios Tester y Consulta",
   "Tester": "Registra pruebas y evidencias",
-  "Coordinación": "Todo lo anterior, además de importar, limpiar y administrar usuarios",
   "Consulta": "Solo consulta resultados, historial y validación",
 };
+
+/* Administrador inicial: existe en todos los navegadores. La clave se entrega aparte
+   y conviene cambiarla en el primer ingreso (botón «Clave»). */
+const ADMIN_INICIAL = {
+  correo: "admin@salvia.local", nombre: "Administrador SALVIA", rol: "Administrador",
+  sal: "d0f8788883cbe6653e8e3103",
+  clave: "pbkdf2:a4ae01ce0cfec9858568f300915f260a0823f9d1589c601b3092066ab31cc751",
+};
+async function asegurarAdmin() {
+  try { if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...ADMIN_INICIAL, creado: new Date().toISOString(), activo: true }); }
+  catch (e) { console.warn("No se pudo crear el administrador inicial", e); }
+}
 const SESSION_KEY = "salvia-sesion";
 const SESSION_HORAS = 12;
 
@@ -44,7 +57,8 @@ const Auth = {
   can(accion, run) {
     const rol = this.user?.rol;
     if (!rol) return false;
-    if (rol === "Coordinación") return true;
+    if (rol === "Administrador") return true;
+    if (rol === "Coordinación") return accion !== "usuariosAdmin";
     if (rol === "Consulta") return false;
     // Tester
     if (accion === "eliminar") return !!(run && run.usuario && run.usuario.correo === this.user.correo);
@@ -84,79 +98,129 @@ async function eventosDe(runId) {
   return (await DB.log.all()).filter(e => e.prueba === runId).sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
-/* --- pantalla de ingreso */
-let LOGIN_MODO = "ingresar";
+/* --- pantalla de ingreso
+   Los usuarios los crea el administrador (o Coordinación). Cada persona recibe su clave
+   temporal y un enlace de acceso que registra su usuario en el navegador donde lo abre. */
+let LOGIN_MSG = "", LOGIN_OK = "";
 
-function viewLogin(msg = "") {
-  const crear = LOGIN_MODO === "crear";
+function viewLogin() {
   return `<div class="login-wrap">
     <section class="card login" id="login-card">
       <img src="logo-flor.png" alt="" class="login-flor">
-      <h2>${crear ? "Crear usuario" : "Ingresar"}</h2>
+      <h2>Ingresar</h2>
       <p class="muted">Cada prueba y cada paso quedan registrados con el nombre de quien los hace, para seguir la trazabilidad.</p>
-      <div class="ptabs login-tabs">
-        <button class="ptab ${crear ? "" : "on"}" data-login="ingresar">Ingresar</button>
-        <button class="ptab ${crear ? "on" : ""}" data-login="crear">Crear usuario</button>
-      </div>
+      ${LOGIN_OK ? `<p class="login-ok">${esc(LOGIN_OK)}</p>` : ""}
       <form id="login" class="form" autocomplete="on">
-        ${crear ? `<label class="f full">Nombre completo <input name="nombre" required autocomplete="name"></label>` : ""}
         <label class="f full">Correo <input name="correo" type="email" required autocomplete="username"></label>
-        <label class="f full">Clave <input name="clave" type="password" minlength="4" required autocomplete="${crear ? "new-password" : "current-password"}"></label>
-        ${crear ? `<label class="f full">Rol
-          <select name="rol">${Object.entries(ROLES).map(([r, d]) => `<option value="${r}">${r} · ${d}</option>`).join("")}</select></label>` : ""}
-        ${msg ? `<p class="login-msg full">${esc(msg)}</p>` : ""}
-        <div class="full"><button class="btn primary big" type="submit">${crear ? "Crear y entrar" : "Entrar"}</button></div>
+        <label class="f full">Clave <input name="clave" type="password" minlength="4" required autocomplete="current-password"></label>
+        ${LOGIN_MSG ? `<p class="login-msg full">${esc(LOGIN_MSG)}</p>` : ""}
+        <div class="full"><button class="btn primary big" type="submit">Entrar</button></div>
       </form>
       <button class="link login-consulta" id="login-consulta">Entrar solo a consultar resultados</button>
-      <p class="muted small login-nota">Los usuarios y la bitácora se guardan en este navegador; no reemplazan una cuenta institucional.
-        Para consolidar el trabajo de varias personas, exporte el respaldo (incluye la bitácora) e impórtelo en un solo equipo.</p>
+      <p class="muted small login-nota">¿No tiene usuario? Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
+        Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
     </section>
   </div>`;
 }
 
 function bindLogin() {
-  $$("[data-login]").forEach(b => b.onclick = () => { LOGIN_MODO = b.dataset.login; render(); });
   const f = $("#login");
   if (f) f.onsubmit = async (e) => {
     e.preventDefault();
+    await asegurarAdmin();
     const d = Object.fromEntries(new FormData(f));
     const correo = d.correo.trim().toLowerCase();
-    const existe = await DB.users.get(correo);
-    if (LOGIN_MODO === "crear") {
-      if (existe) return showLoginMsg("Ese correo ya tiene usuario en este navegador. Use «Ingresar».");
-      const sal = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      const u = { correo, nombre: d.nombre.trim(), rol: d.rol, sal, clave: await hashClave(d.clave, sal), creado: new Date().toISOString(), activo: true };
-      await DB.users.put(u);
-      Auth.start(u);
-      await logEvent("Usuario creado", `Rol: ${u.rol}`);
-      await logEvent("Inicio de sesión", "");
-    } else {
-      if (!existe) return showLoginMsg("No hay un usuario con ese correo en este navegador. Use «Crear usuario».");
-      if (existe.activo === false) return showLoginMsg("Este usuario está desactivado. Pida a Coordinación que lo active.");
-      if (await hashClave(d.clave, existe.sal) !== existe.clave) {
-        await logEvent("Intento de ingreso fallido", correo);
-        return showLoginMsg("La clave no coincide.");
-      }
-      Auth.start(existe);
-      await logEvent("Inicio de sesión", "");
+    const u = await DB.users.get(correo);
+    LOGIN_OK = "";
+    if (!u) return showLoginMsg("No hay un usuario con ese correo en este navegador. Abra el enlace de acceso que le entregó el administrador.", correo);
+    if (u.activo === false) return showLoginMsg("Este usuario está desactivado. Pida al administrador que lo active.", correo);
+    if (await hashClave(d.clave, u.sal) !== u.clave) {
+      await logEvent("Intento de ingreso fallido", correo);
+      return showLoginMsg("La clave no coincide.", correo);
     }
-    LOGIN_MODO = "ingresar";
+    LOGIN_MSG = "";
+    Auth.start(u);
+    await logEvent("Inicio de sesión", "");
     afterLogin();
   };
   const c = $("#login-consulta");
   if (c) c.onclick = async () => {
+    LOGIN_MSG = LOGIN_OK = "";
     Auth.start({ correo: "", nombre: "Consulta", rol: "Consulta" });
     await logEvent("Inicio de sesión", "Solo consulta");
     afterLogin();
   };
 }
 
-function showLoginMsg(msg) {
-  const card = $("#login-card");
-  const d = Object.fromEntries(new FormData($("#login")));
-  card.outerHTML = viewLogin(msg).replace(/^<div class="login-wrap">|<\/div>$/g, "");
-  Object.entries(d).forEach(([k, v]) => { const el = $(`#login [name=${k}]`); if (el && k !== "clave") el.value = v; });
-  bindLogin();
+function showLoginMsg(msg, correo) {
+  LOGIN_MSG = msg;
+  render().then(() => { const el = $("#login [name=correo]"); if (el) el.value = correo || ""; });
+}
+
+/* --- claves temporales, enlaces de acceso y cambio de clave */
+function claveTemporal() {
+  const alf = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const r = crypto.getRandomValues(new Uint32Array(10));
+  return "Sv-" + [...r].map(x => alf[x % alf.length]).join("");
+}
+const b64url = (txt) => btoa(unescape(encodeURIComponent(txt))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const deb64url = (t) => decodeURIComponent(escape(atob(t.replace(/-/g, "+").replace(/_/g, "/"))));
+
+async function credencialesNuevas(u) {
+  const temporal = claveTemporal();
+  const sal = crypto.getRandomValues(new Uint32Array(3)).join("-");
+  const emitido = Date.now();
+  const usuario = { ...u, sal, clave: await hashClave(temporal, sal), debeCambiar: true, activo: true, emitido };
+  // el enlace lleva el hash de la clave, nunca la clave
+  const datos = { c: usuario.correo, n: usuario.nombre, r: usuario.rol, s: sal, h: usuario.clave, t: emitido };
+  const enlace = location.href.split("#")[0] + "#acceso=" + b64url(JSON.stringify(datos));
+  return { usuario, temporal, enlace };
+}
+
+/* Al abrir un enlace de acceso, registra el usuario en este navegador */
+async function procesarEnlaceAcceso() {
+  const m = location.hash.match(/^#acceso=([\w-]+)/);
+  if (!m) return;
+  try {
+    const d = JSON.parse(deb64url(m[1]));
+    if (!d.c || !d.h || !ROLES[d.r]) throw new Error("incompleto");
+    const prev = await DB.users.get(d.c);
+    // un enlace viejo no reemplaza una clave que la persona ya cambió
+    if (!prev || (prev.debeCambiar && (prev.emitido || 0) <= d.t)) {
+      await DB.users.put({ correo: d.c, nombre: d.n, rol: d.r, sal: d.s, clave: d.h, debeCambiar: true, activo: true, emitido: d.t, creado: prev?.creado || new Date().toISOString() });
+      LOGIN_OK = `Acceso de ${d.n} listo en este navegador. Ingrese con ${d.c} y la clave temporal que le entregaron.`;
+    } else {
+      LOGIN_OK = `${d.n} ya tiene usuario en este navegador. Ingrese con su clave actual.`;
+    }
+  } catch { LOGIN_MSG = "El enlace de acceso no es válido. Pida uno nuevo al administrador."; }
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+function pedirCambioClave(obligatorio) {
+  modal(`<form id="cambio-clave" class="form" style="max-width:420px">
+    <h2 class="full" style="margin:0">${obligatorio ? "Cree su clave personal" : "Cambiar mi clave"}</h2>
+    <p class="muted full" style="margin:0">${obligatorio ? "Está usando una clave temporal. Escriba una clave nueva que solo usted conozca (mínimo 8 caracteres)." : "La clave cambia en este navegador."}</p>
+    ${obligatorio ? "" : `<label class="f full">Clave actual <input name="actual" type="password" required autocomplete="current-password"></label>`}
+    <label class="f full">Clave nueva <input name="nueva" type="password" minlength="8" required autocomplete="new-password"></label>
+    <label class="f full">Repita la clave nueva <input name="repite" type="password" minlength="8" required autocomplete="new-password"></label>
+    <p class="login-msg full" id="cc-msg"></p>
+    <div class="full row"><span class="spacer"></span><button class="btn primary" type="submit">Guardar clave</button></div>
+  </form>`);
+  const bloquear = (si) => { $(".modal-close").classList.toggle("hidden", si); if (si) $("#modal").dataset.bloqueado = "1"; else delete $("#modal").dataset.bloqueado; };
+  bloquear(obligatorio);
+  $("#cambio-clave").onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target)), msg = $("#cc-msg");
+    const u = await DB.users.get(Auth.user.correo);
+    if (!obligatorio && await hashClave(d.actual, u.sal) !== u.clave) return msg.textContent = "La clave actual no coincide.";
+    if (d.nueva !== d.repite) return msg.textContent = "Las claves nuevas no coinciden.";
+    if (await hashClave(d.nueva, u.sal) === u.clave) return msg.textContent = "Use una clave distinta a la anterior.";
+    u.sal = crypto.getRandomValues(new Uint32Array(3)).join("-");
+    u.clave = await hashClave(d.nueva, u.sal); u.debeCambiar = false; u.cambioClave = new Date().toISOString();
+    await DB.users.put(u);
+    await logEvent("Clave cambiada", obligatorio ? "Reemplazó la clave temporal" : "");
+    bloquear(false); closeModal(); toast("Clave guardada"); afterLogin();
+  };
 }
 
 function userBox() {
@@ -164,7 +228,7 @@ function userBox() {
   if (!u) return "";
   return `<div class="userbox"><span class="ub-ico">${esc((u.nombre || "?").trim()[0].toUpperCase())}</span>
     <span class="ub-txt"><b>${esc(u.nombre)}</b><small>${esc(u.rol)}</small></span>
-    <button class="btn small" id="logout">Salir</button></div>`;
+    ${u.correo ? `<button class="btn small" id="mi-clave" title="Cambiar mi clave">Clave</button>` : ""}<button class="btn small" id="logout">Salir</button></div>`;
 }
 
 /* --- pestaña Trazabilidad */
@@ -180,9 +244,26 @@ async function viewTrazabilidad() {
   const runs = await DB.all();
   const porUsuario = {};
   runs.filter(r => r.usuario).forEach(r => { const k = r.usuario.nombre; porUsuario[k] = porUsuario[k] || { pruebas: 0, pasos: 0, rol: r.usuario.rol }; porUsuario[k].pruebas++; porUsuario[k].pasos += r.steps.length; });
-  const users = Auth.can("admin") ? await DB.users.all() : [];
+  const users = Auth.can("admin") ? (await DB.users.all()).sort((a, b) => (a.creado || "").localeCompare(b.creado || "")) : [];
+  const rolesPermitidos = Auth.can("usuariosAdmin") ? Object.keys(ROLES) : ["Tester", "Consulta"];
 
   return `<div class="stack">
+    ${Auth.can("admin") ? `<section class="card" id="usuarios"><h3>Usuarios</h3>
+      <p class="muted">Cree aquí el usuario de cada persona. La app genera una <b>clave temporal</b> y un <b>enlace de acceso</b>; entrégueselos por un canal seguro. La persona abre el enlace en el navegador donde va a trabajar, ingresa y crea su clave personal.</p>
+      <form id="nuevo-usuario" class="form nu-form">
+        <label class="f">Nombre completo <input name="nombre" required></label>
+        <label class="f">Correo <input name="correo" type="email" required></label>
+        <label class="f">Rol <select name="rol">${rolesPermitidos.map(r => `<option ${r === "Tester" ? "selected" : ""}>${r}</option>`).join("")}</select></label>
+        <div class="f nu-btn"><button class="btn primary" type="submit">Crear usuario</button></div>
+      </form>
+      <table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Creado</th><th>Clave</th><th>Estado</th></tr></thead><tbody>
+      ${users.map(u => { const yo = u.correo === Auth.user.correo, editable = !yo && (Auth.can("usuariosAdmin") || ["Tester", "Consulta"].includes(u.rol));
+        return `<tr><td><b>${esc(u.nombre)}</b></td><td>${esc(u.correo)}</td>
+        <td>${editable ? `<select class="vsel" data-urol="${esc(u.correo)}">${rolesPermitidos.map(r => `<option ${r === u.rol ? "selected" : ""}>${r}</option>`).join("")}</select>` : esc(u.rol)}</td>
+        <td>${fmtDate(u.creado)}</td>
+        <td>${u.debeCambiar ? `<span class="pill curso">Temporal</span>` : `<span class="pill Pasa">Personal</span>`}${editable ? `<br><button class="link" data-ureset="${esc(u.correo)}">Nueva clave y enlace</button>` : ""}</td>
+        <td>${yo ? `<span class="muted small">Sesión actual</span>` : editable ? `<button class="btn small ${u.activo === false ? "" : "danger"}" data-uact="${esc(u.correo)}">${u.activo === false ? "Activar" : "Desactivar"}</button>` : ""}</td></tr>`; }).join("")}
+      </tbody></table></section>` : ""}
     <section class="card">
       <div class="row" style="margin-bottom:6px"><h2 style="margin:0">Trazabilidad de las pruebas</h2><span class="spacer"></span>
         ${Auth.can("exportar") ? `<button class="btn small" id="traza-csv">Exportar bitácora (CSV)</button>` : ""}</div>
@@ -209,13 +290,6 @@ async function viewTrazabilidad() {
       </tbody></table>${lista.length > 500 ? `<p class="muted small">Se muestran los 500 más recientes; exporte el CSV para ver todos.</p>` : ""}`
       : `<p class="muted">No hay eventos con ese filtro.</p>`}
     </section>
-    ${users.length ? `<section class="card"><h3>Usuarios de este navegador</h3>
-      <table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Creado</th><th>Estado</th></tr></thead><tbody>
-      ${users.map(u => `<tr><td><b>${esc(u.nombre)}</b></td><td>${esc(u.correo)}</td>
-        <td><select class="vsel" data-urol="${esc(u.correo)}">${Object.keys(ROLES).map(r => `<option ${r === u.rol ? "selected" : ""}>${r}</option>`).join("")}</select></td>
-        <td>${fmtDate(u.creado)}</td>
-        <td>${u.correo === Auth.user.correo ? `<span class="muted small">Sesión actual</span>` : `<button class="btn small ${u.activo === false ? "" : "danger"}" data-uact="${esc(u.correo)}">${u.activo === false ? "Activar" : "Desactivar"}</button>`}</td></tr>`).join("")}
-      </tbody></table></section>` : ""}
   </div>`;
 }
 
@@ -229,6 +303,24 @@ function bindTrazabilidad() {
     download(`salvia_bitacora_${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n"), "text/csv");
     logEvent("Bitácora exportada", `${ev.length} eventos`);
   };
+  const nu = $("#nuevo-usuario");
+  if (nu) nu.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(nu)), correo = d.correo.trim().toLowerCase();
+    if (await DB.users.get(correo)) return toast("Ya existe un usuario con ese correo. Use «Nueva clave y enlace».");
+    const { usuario, temporal, enlace } = await credencialesNuevas({ correo, nombre: d.nombre.trim(), rol: d.rol, creado: new Date().toISOString(), creadoPor: Auth.user.correo });
+    await DB.users.put(usuario);
+    await logEvent("Usuario creado", `${usuario.nombre} · ${usuario.correo} · ${usuario.rol}`);
+    await render(); mostrarCredenciales(usuario, temporal, enlace);
+  };
+  $$("[data-ureset]").forEach(b => b.onclick = async () => {
+    const u = await DB.users.get(b.dataset.ureset);
+    if (!await ask(`¿Generar una clave temporal nueva para ${u.nombre}? La anterior deja de servir.`)) return;
+    const { usuario, temporal, enlace } = await credencialesNuevas(u);
+    await DB.users.put(usuario);
+    await logEvent("Clave restablecida", `${u.nombre} · ${u.correo}`);
+    await render(); mostrarCredenciales(usuario, temporal, enlace);
+  });
   $$("[data-urol]").forEach(s => s.onchange = async () => {
     const u = await DB.users.get(s.dataset.urol); const antes = u.rol; u.rol = s.value; await DB.users.put(u);
     await logEvent("Rol cambiado", `${u.nombre}: ${antes} → ${u.rol}`); toast("Rol actualizado"); render();
@@ -240,3 +332,14 @@ function bindTrazabilidad() {
 }
 
 const fmtDateSec = (iso) => iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "medium" }) : "";
+
+/* Datos de acceso para entregar a la persona: la clave temporal solo se muestra aquí */
+function mostrarCredenciales(u, temporal, enlace) {
+  const texto = `Usuario de pruebas del chatbot SALVIA\nNombre: ${u.nombre}\nCorreo: ${u.correo}\nRol: ${u.rol}\nClave temporal: ${temporal}\nEnlace de acceso: ${enlace}\n\n1. Abra el enlace en el navegador donde va a trabajar.\n2. Ingrese con su correo y la clave temporal.\n3. Cree su clave personal.`;
+  modal(`<h2 style="margin-top:0">Usuario listo: ${esc(u.nombre)}</h2>
+    <p class="muted">Entregue estos datos a la persona. La clave temporal solo se muestra ahora.</p>
+    <dl class="meta cred"><dt>Correo</dt><dd>${esc(u.correo)}</dd><dt>Rol</dt><dd>${esc(u.rol)}</dd><dt>Clave temporal</dt><dd><code>${esc(temporal)}</code></dd>
+      <dt>Enlace de acceso</dt><dd><code class="cred-link">${esc(enlace)}</code></dd></dl>
+    <div class="row"><span class="spacer"></span><button class="btn primary" id="cred-copy">Copiar datos de acceso</button></div>`);
+  $("#cred-copy").onclick = async () => { try { await navigator.clipboard.writeText(texto); toast("Datos copiados"); } catch { toast("No se pudo copiar; selecciónelos a mano"); } };
+}

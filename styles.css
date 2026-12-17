@@ -527,3 +527,11 @@ table.traza td { font-size: 13.5px; }
   .traza-filtros { grid-template-columns: minmax(0, 1fr); }
 }
 .login .link { color: var(--morado); font-weight: 600; }
+
+/* Usuarios y credenciales */
+.login-ok { background: var(--lila-3); border-radius: 10px; padding: 8px 12px; color: var(--morado); font-weight: 600; }
+.nu-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin: 10px 0 14px; }
+.nu-btn { align-self: end; }
+.cred dd code { font-size: 15px; background: var(--lila-3); padding: 2px 8px; border-radius: 6px; }
+.cred-link { display: block; word-break: break-all; font-size: 12px !important; }
+@media (max-width: 760px) { .nu-form { grid-template-columns: minmax(0, 1fr); } }
