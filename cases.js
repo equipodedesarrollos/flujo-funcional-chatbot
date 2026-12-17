@@ -1,4 +1,4 @@
-/* Plan de casos de prueba para el árbol de decisión v03 (15-12-2026).
+/* Plan de casos de prueba para la versión final del árbol de decisión (15-12-2026).
    Cada caso indica la ruta esperada; la app la marca sobre el diagrama. */
 const CASES = [
  {
