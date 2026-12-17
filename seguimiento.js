@@ -51,14 +51,16 @@ function segMetricas(runs) {
     return { m, total: cs.length, ejec: ej.length, pasa: ej.filter(c => porCaso[c.id] === "Pasa").length, falla: ej.filter(c => porCaso[c.id] === "Falla").length };
   });
   // por persona y por canal
-  const agrupar = (clave) => {
+  const agrupar = (clave, fijas = []) => {
     const g = {};
+    // las claves fijas aparecen aunque todavía no tengan pruebas (por ejemplo, un canal nuevo)
+    fijas.forEach(k => g[k] = { pruebas: 0, cerradas: 0, pasan: 0, pasos: 0, ok: 0, min: [] });
     runs.forEach(r => {
       const k = clave(r); g[k] = g[k] || { pruebas: 0, cerradas: 0, pasan: 0, pasos: 0, ok: 0, min: [] };
       const x = g[k]; x.pruebas++; x.pasos += r.steps.length; x.ok += r.steps.filter(s => s.verdict === "Cumple").length;
       if (r.status !== "en curso") { x.cerradas++; if (r.result === "Pasa") x.pasan++; const t = minutos(r); if (t !== null && t < 600) x.min.push(t); }
     });
-    return Object.entries(g).sort((a, b) => b[1].pasos - a[1].pasos);
+    return Object.entries(g).sort((a, b) => b[1].pasos - a[1].pasos || b[1].pruebas - a[1].pruebas);
   };
   // nodos con más «No cumple»
   const fallas = {};
@@ -71,7 +73,7 @@ function segMetricas(runs) {
     nodos: nodos.size, totalNodos, evidencias: steps.reduce((n, s) => n + (s.shots || []).length, 0),
     tiempoProm: tiempos.length ? tiempos.reduce((a, b) => a + b, 0) / tiempos.length : null,
     defAbiertos: defectos.filter(d => !["Cerrado", "No aplica"].includes(d.estado)),
-    dias: Object.entries(dias).sort(), modulos, porPersona: agrupar(personaDe), porCanal: agrupar(r => r.canal), topFallas,
+    dias: Object.entries(dias).sort(), modulos, porPersona: agrupar(personaDe), porCanal: agrupar(r => r.canal, SEG_FILTRO.canal ? [] : ["WhatsApp", "Chat web", "Página web"]), topFallas,
   };
 }
 
@@ -107,7 +109,7 @@ async function viewSeguimiento() {
   const runs = segFiltrar(todas);
   const m = segMetricas(runs);
   const f = SEG_FILTRO;
-  const canales = [...new Set(todas.map(r => r.canal))].sort();
+  const canales = [...new Set([...CANALES, ...todas.map(r => r.canal)])];
   const personas = [...new Set(todas.map(personaDe))].sort();
   const sev = (s) => m.defAbiertos.filter(d => d.sev === s).length;
   const t = m.tiempoProm;
@@ -168,7 +170,7 @@ async function viewSeguimiento() {
 
     <section class="card">
       <h3>Por canal</h3>
-      ${m.porCanal.length ? m.porCanal.map(([c, x]) => segFila(`<b>${esc(c)}</b> <span class="muted">${x.pruebas} prueba${x.pruebas === 1 ? "" : "s"}</span>`, [[x.ok, "ok"], [x.pasos - x.ok, "ko"]], x.pasos, `${pct(x.ok, x.pasos)}% cumple`)).join("")
+      ${m.porCanal.length ? m.porCanal.map(([c, x]) => segFila(`<b>${esc(c)}</b> <span class="muted">${x.pruebas} prueba${x.pruebas === 1 ? "" : "s"}</span>`, [[x.ok, "ok"], [x.pasos - x.ok, "ko"]], x.pasos, x.pasos ? `${pct(x.ok, x.pasos)}% cumple` : "sin pruebas")).join("")
         : `<p class="muted">Sin pruebas con estos filtros.</p>`}
     </section>
 
