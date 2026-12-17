@@ -349,7 +349,11 @@ function viewRun() {
         <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · ${esc(stageName(RUN.current))}</div></div>
         <span class="atajos" title="Atajos de teclado: 1 a 9 elige la respuesta, C marca cumple, N marca no cumple y Enter guarda">Atajos <kbd>1–9</kbd> <kbd>C</kbd> <kbd>N</kbd> <kbd>Enter</kbd></span>
       </div>
-      <div class="bubble"><span class="bubble-lbl">El bot debe decir</span>${esc(node.msg)}</div>
+      <div class="chat-bot">
+        <span class="bubble-lbl">Texto que debe mostrar el bot en ${RUN.current}</span>
+        <div class="bubble">${esc(node.msg)}</div>
+        ${(() => { const bot = node.opts.filter(o => !/^Responde con texto libre/i.test(o.label)); return bot.length ? `<div class="chat-opts">${bot.map(o => `<span>${esc(o.label)}</span>`).join("")}</div>` : ""; })()}
+      </div>
       <details class="meta-d"><summary>Regla y dato a verificar</summary>
         <dl class="meta"><dt>Regla</dt><dd>${esc(node.regla)}</dd><dt>Dato a guardar</dt><dd>${esc(node.datos)}</dd></dl>
       </details>
@@ -360,7 +364,8 @@ function viewRun() {
         <details class="rules-d" ${d.rule ? "open" : ""}><summary>Usar una regla global (SALIR, burla o acoso, señales de riesgo)</summary>
           <div class="rules">${GLOBAL_RULES.map(r => `<button class="rule ${d.rule === r.id ? "sel" : ""}" data-rule="${r.id}" title="${esc(r.desc)}">${esc(r.label)} <small>→ ${r.to}</small></button>`).join("")}</div>
         </details>
-        <div class="expected ${exp ? "" : "pending"}"><span>Según el árbol, el bot debe ir a</span><b>${exp ? esc(nodeLabel(exp)) : "—"}</b></div>
+        <div class="expected ${exp ? "" : "pending"}"><span>Según el árbol, el bot debe ir a</span><b>${exp ? esc(nodeLabel(exp)) : "—"}</b>
+          ${exp && NODES[exp] && NODES[exp].msg ? `<div class="exp-msg"><small>Y debe mostrar este texto</small>«${esc(NODES[exp].msg)}»</div>` : ""}</div>
       </div>
 
       <div class="stepblock">
