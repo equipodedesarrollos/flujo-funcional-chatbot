@@ -1,411 +1,427 @@
-/* Proceso del chatbot SALVIA – flujo v0.6
-   Fuente: árbol de decisión v0.3 (hoja Nodos: mensajes, reglas y datos) + diagrama de flujo v0.6
-   (Diagrama_Flujo_Chatbot_SALVIA, 25-nov-2026: nodos N1b, N1c, N1d, I1a, HD, HG y N11a, rutas de T1, I1, H2 y cierre).
-   X1 y las reglas globales se mantienen del árbol v0.3 (el v0.6 no las dibuja).
-   Cada opción tiene "to" (nodo destino). Los tipos especiales:
-   - multi: selección múltiple; el destino lo decide route(selección, estado)
-   - questions: varias preguntas con sus propias respuestas (N7, P1)
-   "FIN" termina el recorrido. */
+/* Árbol de decisión del chatbot SALVIA – versión 03 (15-12-2026)
+   Fuente: Flujo-Chatbot_SALVIA_conexiones_15122026.xlsx (catálogo de nodos)
+   y Flujo-Chatbot_SALVIA_15122026_FIN.pdf (diagrama final).
+   Cada opción lleva el nodo destino en «to». N3a no tiene un destino fijo:
+   abre la rama del perfil elegido en N3 (víctima, tercero, familiar u hombre).
+   «FIN» marca el final de la conversación. */
 
-const TREE_VERSION = "v0.6";
+const TREE_VERSION = "v03";
+const TREE_LABEL = "Árbol v03 · 15-12-2026";
 
 const NODES = {
-  N0: { tipo: "Información", nombre: "Bienvenida",
-    msg: "Hola, le habla el asistente virtual de SALVIA (Línea 155). Acompañamos situaciones de violencias basadas en género y por prejuicio. Este espacio es confidencial. Si necesita cerrar rápido, escriba SALIR.",
-    regla: "Trato de «usted» en todo el flujo",
+
+  // 1. Inicio y seguridad
+  Na: { tipo: "Información", nombre: "Bienvenida", fase: "1. Inicio y seguridad",
+    msg: "Hola, bienvenida(o) a SALVIA: el Sistema Nacional de Registro, Atención, Seguimiento y Monitoreo de Violencias Basadas en Género. Estamos aquí para acompañarte 24/7. En cualquier momento puedes escribir SALIR si necesitas cerrar rápidamente esta conversación.",
+    regla: "Sin formulario, datos de identificación ni casillas previas.",
     datos: "canal, fecha_hora_inicio",
-    opts: [{ label: "Continuar", to: "N1" }] },
-
-  N1: { tipo: "Decisión", nombre: "Seguridad y peligro",
-    msg: "¿Está en un lugar seguro para escribir en este momento? Si no puede escribir libremente, responda solo sí o no: ¿está en peligro ahora?",
-    regla: "Seguridad primero: la protección prevalece sobre completar el registro",
-    datos: "condicion_seguridad",
     opts: [
-      { label: "Estoy en peligro", to: "E1" },
-      { label: "No es seguro", to: "N1a", flag: "modoSilencioso" },
-      { label: "Lugar seguro", to: "N2" } ] },
-
-  N1a: { tipo: "Decisión", nombre: "Comunicación no segura",
-    msg: "Le haré solo preguntas de sí o no. Si prefiere, díganos un horario y un medio seguro para contactarle.",
-    regla: "Modo silencioso: preguntas cerradas, sin nombrar orientación sexual o identidad de género",
-    datos: "modo_silencioso",
-    opts: [{ label: "Responder por escrito", to: "N1b" }] },
-
-  N1b: { tipo: "Captura de dato", nombre: "Datos por escrito (modo silencioso)", v06: true,
-    msg: "Responda solo lo que pueda, con sí/no u opciones: un nombre o alias, su ubicación (botón de 1 clic o una referencia), y un teléfono y horario seguros para contactarle.",
-    regla: "Modo silencioso: preguntas cerradas y cortas; ningún dato es obligatorio",
-    datos: "nombre_o_alias, referencia_ubicacion, telefono_seguro, horario_seguro",
+      { label: "Mensaje mostrado", to: "N1" } ] },
+  N1: { tipo: "Decisión", nombre: "Pregunta prioritaria de seguridad", fase: "1. Inicio y seguridad",
+    msg: "¿En este momento, tú o la persona por quien nos contactas necesitan ayuda urgente para proteger su vida?",
+    regla: "Si responde No, pasar directamente a N2. No volver a preguntar por seguridad durante el reporte ordinario.",
+    datos: "necesidad_ayuda_urgente · Obligatorio",
     opts: [
-      { label: "Datos entregados", to: "N1c" },
-      { label: "Datos parciales", to: "N1c" } ] },
+      { label: "Sí, se necesita ayuda urgente.", to: "E0" },
+      { label: "No, en este momento no se necesita ayuda urgente.", to: "N2" },
+      { label: "No lo sé.", to: "E0" } ] },
 
-  N1c: { tipo: "Captura de dato", nombre: "Registro preliminar en Mi SALVIA", v06: true,
-    msg: "(Sin mensaje a la persona) El bot guarda un registro preliminar del caso en Mi SALVIA, en modo silencioso.",
-    regla: "Verificar en Mi SALVIA que el registro quedó creado y marcado como modo silencioso",
-    datos: "registro_preliminar",
-    opts: [{ label: "Registro preliminar creado", to: "N1d" }] },
-
-  N1d: { tipo: "Decisión", nombre: "¿Está en peligro ahora? (sí / no)", v06: true,
-    msg: "¿Está en peligro ahora? Responda sí o no.",
-    regla: "Sí → Alerta Inminente (E1). No → agendar un contacto seguro (H3)",
-    datos: "en_peligro_si_no",
+  // 2. Ruta crítica
+  E0: { tipo: "Información", nombre: "Tratamiento de datos en situación de riesgo", fase: "2. Ruta crítica",
+    msg: "Tu seguridad es nuestra prioridad. Ante la situación que nos informas, SALVIA podrá utilizar los datos personales necesarios para brindarte atención y protección, sin autorización previa cuando la ley lo permita. Tu información será tratada de manera confidencial.",
+    regla: "Mensaje informativo; no exige aceptación.",
+    datos: "",
     opts: [
-      { label: "Sí", to: "E1" },
-      { label: "No: agendar", to: "H3" } ] },
-
-  E1: { tipo: "Decisión", nombre: "Alerta Inminente: criterio", multi: true,
-    msg: "Llame ya al 123 si puede. Mientras tanto, ¿qué está pasando? Puede elegir varias.",
-    regla: "En WhatsApp: lista numerada, se responde con números separados por coma. Solo se pregunta por desaparición si se marcó la opción 12. Químicos: alejarse de la fuente. Lesiones: primeros auxilios básicos. Conducta suicida: H1 con Equipo Psicosocial",
-    datos: "criterio_alerta_inminente",
+      { label: "Mensaje mostrado (no exige aceptación)", to: "E0a" } ] },
+  E0a: { tipo: "Documento de identificación", nombre: "Número de documento de identificación", fase: "2. Ruta crítica",
+    msg: "¿Cuál es tu número de documento de identificación?",
+    regla: "Validar formato numérico, sin puntos, espacios ni caracteres especiales.",
+    datos: "numero_documento · Obligatorio",
     opts: [
-      { label: "La están agrediendo ahora" }, { label: "Amenaza de muerte ahora" },
-      { label: "Tiene o usó un arma" }, { label: "Está encerrada" },
-      { label: "Lesiones graves o sangrado" }, { label: "Escapó y no tiene dónde quedarse" },
-      { label: "La sacaron de su casa" }, { label: "Ataque con químicos" },
-      { label: "Violencia sexual con amenaza de muerte" }, { label: "Agresor drogado o ebrio y violento" },
-      { label: "Piensa en quitarse la vida", flag: "psicosocial" },
-      { label: "Una persona está desaparecida" } ],
-    route: (sel) => sel.includes("Una persona está desaparecida") ? "AR1" : "E2",
-    rutaTexto: "Desaparición → AR1 · Resto → E2" },
-
-  E2: { tipo: "Captura de dato", nombre: "Georreferenciación progresiva",
-    msg: "¿Dónde se encuentra? Solo si es seguro, use el botón «Compartir mi ubicación» (1 clic). Si no, escriba municipio, barrio o vereda, o un lugar de referencia cercano (iglesia, escuela, tienda, puente).",
-    regla: "No insistir si hay bloqueo o llanto: pasar a la agente. La ubicación viaja con el caso",
-    datos: "ubicacion_gps, fuente_ubicacion, referencia_territorial, zona_rural",
+      { label: "Escribe el número de documento", to: "E1" },
+      { label: "Confirma el número informado", to: "E1" } ] },
+  E1: { tipo: "Captura de dato", nombre: "Georreferenciación", fase: "2. Ruta crítica",
+    msg: "¿Dónde estás ahora? Si es seguro, comparte tu ubicación o indica el municipio, barrio, vereda o un lugar cercano.",
+    regla: "Permitir compartir la ubicación mediante georreferenciación o registrar una referencia territorial. No insistir ni bloquear la continuidad del flujo si la persona desconoce su ubicación. Cuando se haya proporcionado información sobre la ubicación, esta deberá ser verificada por el equipo de atención durante la llamada, cuando corresponda.",
+    datos: "ubicacion_gps, fuente_ubicacion, referencia_territorial · No bloqueante",
     opts: [
-      { label: "Compartir mi ubicación (1 clic)", to: "H1" },
-      { label: "Escribir dirección o referencia", to: "H1" },
-      { label: "No sé", to: "H1" } ] },
-
-  H1: { tipo: "Handoff", nombre: "Agente Receptor: alerta inminente o prioridad 1",
-    msg: "Le estamos conectando ya con una agente de SALVIA. No cierre este chat. Si se corta, llame al 155 o al 123.",
-    regla: "La agente activa el protocolo de Alerta Inminente (12 pasos). SALVIA no es línea de emergencia: activa y articula",
-    datos: "hora_handoff, criterio, ubicacion",
-    opts: [{ label: "Transferir a la agente", to: "HD" }] },
-
-  AR1: { tipo: "Decisión", nombre: "Alerta Rosa: encuadre y consentimiento",
-    msg: "Le vamos a acompañar. SALVIA recibe el reporte y lo enlaza de inmediato con la Policía (123) o la Fiscalía (122), que activan la búsqueda. ¿Autoriza activar la Alerta Rosa y el uso de los datos de la persona desaparecida?",
-    regla: "Aplica a niñas, niños, adolescentes, jóvenes hasta 28 años y mujeres. Informar límites operativos de SALVIA",
-    datos: "consentimiento_alerta_rosa",
+      { label: "Comparte la ubicación con un toque", to: "RC1" },
+      { label: "Escribe la dirección o una referencia", to: "RC1" },
+      { label: "No sé", to: "RC1" } ] },
+  RC1: { tipo: "Decisión", nombre: "Recibir llamada", fase: "2. Ruta crítica",
+    msg: "Vamos a ayudarte, ¿es seguro que te llamemos ahora?",
+    regla: "Si la persona manifiesta que puede recibir una llamada en ese momento, continuar a RC1t. En caso contrario, continuar a RC4, donde podrá elegir entre continuar por chat o recibir una llamada en otro momento.",
+    datos: "consentimiento_llamada · Obligatorio",
     opts: [
-      { label: "Sí, autorizo", to: "AR2" },
-      { label: "No", to: "H2" } ] },
-
-  AR2: { tipo: "Captura de dato", nombre: "Alerta Rosa: datos mínimos",
-    msg: "¿A quién buscamos? Nombre, edad, último lugar, fecha y hora en que fue vista, descripción y ropa, si tiene celular, GPS o redes sociales, y si hay indicios de peligro.",
-    regla: "No aplicar tamizaje de riesgo al reportante: documentar «no aplica: reporte de tercero»",
-    datos: "datos_reportante, datos_persona_desaparecida, ultimo_avistamiento, celular_gps_redes, indicios_peligro",
-    opts: [{ label: "Formulario corto diligenciado", to: "AR3" }] },
-
-  AR3: { tipo: "Handoff", nombre: "Alerta Rosa: llamada tripartita",
-    msg: "Una agente le llamará ya para enlazarle con la Línea 123. Mantenga su celular encendido y cargado. No manipule pertenencias ni dispositivos de su familiar. Si recibe una llamada extorsiva, llame a la Línea 165 del GAULA.",
-    regla: "Priorizar 123. Informar de inmediato a la Profesional de Alertas. Registrar en Mi SALVIA como «Alerta Rosa». Seguimiento 12 y 72 h",
-    datos: "telefono_reportante, radicado_SIRDEC",
-    opts: [{ label: "Confirmar número de contacto", to: "HD" }] },
-
-  N2: { tipo: "Decisión", nombre: "Autorización de datos y debida diligencia",
-    msg: "Antes de continuar: algunos de sus datos serán registrados y tratados para brindarle atención, según la Ley 1581 de 2012. Puede conocerlos, corregirlos o pedir su eliminación. Además, si identificamos un riesgo, es nuestro deber informar a las entidades competentes. ¿Autoriza el tratamiento de sus datos?",
-    regla: "Hábeas data y debida diligencia son principios no negociables. La debida diligencia se informa, no se pide",
-    datos: "autorizacion_datos, tipo_consentimiento",
+      { label: "Sí, puedo recibir una llamada.", to: "RC1t" },
+      { label: "No, en este momento no puedo recibir llamadas.", to: "RC4" } ] },
+  RC1t: { tipo: "Captura de dato", nombre: "Número seguro", fase: "2. Ruta crítica",
+    msg: "¿A qué número podemos llamarte de forma segura?",
+    regla: "Activar únicamente cuando la persona manifieste en RC1 que puede recibir una llamada en ese momento. Solicitar o confirmar un número telefónico seguro. La captura del número no deberá bloquear la continuidad del flujo. Continuar a RC2.",
+    datos: "telefono_confirmado · No bloqueante",
     opts: [
-      { label: "Autorizo registro completo", to: "N3" },
-      { label: "Solo quiero información", to: "R0" },
-      { label: "No autorizo", to: "R0a", flag: "sinDatos" } ] },
-
-  N3: { tipo: "Decisión", nombre: "Quién escribe",
-    msg: "¿Para quién es esta consulta?",
-    regla: "Sujetos de atención del sistema",
-    datos: "tipo_contacto, sujeto_atencion",
+      { label: "Escribe el número", to: "RC2" },
+      { label: "Confirma el número informado", to: "RC2" },
+      { label: "No da el número (no bloquea)", to: "RC2" } ] },
+  RC2: { tipo: "Handoff", nombre: "Recontacto inmediato", fase: "2. Ruta crítica",
+    msg: "Gracias. Gestionaremos el contacto con una agente. Si puedes, mantén tu celular encendido y con carga.",
+    datos: "hora_solicitud_llamada, telefono_confirmado",
     opts: [
-      { label: "Soy la persona afectada", to: "N3a" },
-      { label: "Escribo por otra persona", to: "T1" },
-      { label: "Soy menor de 18", to: "M1" },
-      { label: "Soy familiar de una víctima de feminicidio", to: "F1" },
-      { label: "Quiero ayuda porque puedo ejercer violencia", to: "HM1" },
-      { label: "Soy funcionario(a)", to: "I1" },
-      { label: "Quiero reportar una desaparición", to: "AR1" } ] },
-
-  N3a: { tipo: "Captura de dato", nombre: "Nombre preferido y documento",
-    msg: "¿Cómo prefiere que le llamemos? Si lo desea, escriba su tipo y número de documento para no duplicar su registro.",
-    regla: "Verificación de no duplicidad en Mi SALVIA; si ya existe registro, se vincula y solo se pregunta lo nuevo",
-    datos: "nombre_preferido, tipo_documento, numero_documento",
+      { label: "Mensaje mostrado", to: "HD" } ] },
+  RC4: { tipo: "Handoff", nombre: "Alternativas de atención segura", fase: "2. Ruta crítica",
+    msg: "Entiendo. Si en este momento no puedes recibir una llamada, podemos brindarte atención por este chat o comunicarnos contigo más adelante. ¿Qué opción prefieres?",
+    regla: "Respetar la imposibilidad de recibir una llamada inmediata. Priorizar la atención por chat y ofrecer el recontacto telefónico en un momento seguro. No realizar llamadas sin acordar previamente las condiciones de contacto.",
+    datos: "preferencia_contacto · Obligatorio",
     opts: [
-      { label: "Texto (nombre y documento)", to: "N4" },
-      { label: "Prefiero no darlo", to: "N4" } ] },
-
-  M1: { tipo: "Derivación", nombre: "Menor de edad",
-    msg: "Le conectamos con la Línea 141 del ICBF. Si hay peligro ahora, llame al 123.",
-    regla: "Orientar a la 141 NO excluye el registro: se crea registro mínimo en Mi SALVIA. Principio de no separación de la madre o cuidadora",
-    datos: "derivacion_icbf, registro_minimo",
+      { label: "Continuar la conversación por este chat", to: "HD" },
+      { label: "Recibir una llamada en otro momento", to: "RC4a" } ] },
+  RC4a: { tipo: "Captura de dato", nombre: "Número seguro", fase: "2. Ruta crítica",
+    msg: "¿A qué número podemos llamarte de forma segura?",
+    datos: "telefono_confirmado · Obligatorio",
     opts: [
-      { label: "Hay peligro ahora", to: "E1" },
-      { label: "Es una desaparición", to: "AR1" },
-      { label: "Continuar", to: "N11" } ] },
-
-  T1: { tipo: "Decisión", nombre: "Ayudar a otra persona",
-    msg: "¿La persona está en peligro ahora?",
-    regla: "Sin tamizaje al tercero: documentar «no aplica». Registrar como reporte de terceros",
-    datos: "reporte_tercero, relacion_con_victima",
+      { label: "Escribe el número", to: "RC4b" },
+      { label: "Confirma el número informado", to: "RC4b" } ] },
+  RC4b: { tipo: "Captura de dato", nombre: "Mejor hora de contacto para devolver la llamada a la víctima", fase: "2. Ruta crítica",
+    msg: "¿A qué hora te quedaría mejor recibir nuestra llamada?",
+    regla: "Activar únicamente cuando la persona haya seleccionado la opción de recibir una llamada en otro momento y haya proporcionado o confirmado un número telefónico seguro en RC4a. Registrar la hora indicada para el contacto y continuar a RC5. Horario a.m / p.m",
+    datos: "hora_contacto_victima · Obligatorio",
     opts: [
-      { label: "Sí", to: "E1" },
-      { label: "No", to: "H2", flag: "tercero" },
-      { label: "No sé", to: "H2", flag: "tercero" } ] },
-
-  F1: { tipo: "Derivación", nombre: "Familiar de víctima de feminicidio",
-    msg: "Lamentamos profundamente su pérdida. ¿En qué le podemos acompañar?",
-    regla: "Formulario de Ingreso de Familiares de víctimas de feminicidio. Medidas: alojamiento, transporte, alimentación, apoyo exequial",
-    datos: "motivo_familiar",
+      { label: "Indica la hora (hh:mm, a. m. / p. m.)", to: "RC5" },
+      { label: "A cualquier hora", to: "RC5" } ] },
+  RC5: { tipo: "Cierre", nombre: "Cierre por no poder continuar en este momento", fase: "2. Ruta crítica",
+    msg: "Gracias por comunicarte con SALVIA y por compartir esta información. Hemos recibido tu reporte. Tu número de atención es [código]. Nuestro equipo te llamará para brindarte acompañamiento. Recuerda que puedes volver a comunicarte con SALVIA siempre que lo necesites. Recuerda que la línea 155 SALVIA está aquí para ti 🪻.",
+    regla: "Presentar el mensaje de cierre una vez registradas las condiciones de contacto acordadas con la persona. No formular preguntas adicionales. Finalizar la conversación con el chatbot, sin perjuicio de la gestión posterior del equipo de atención.",
+    datos: "No_continuar_en_este_momento · Obligatorio",
     opts: [
-      { label: "Reportar el caso", to: "H2" },
-      { label: "Barreras en el proceso", to: "H2" },
-      { label: "Apoyo y medidas de emergencia para la familia", to: "H2" } ] },
+      { label: "Cierre mostrado", to: "FIN" } ] },
 
-  HM1: { tipo: "Derivación", nombre: "Hombre en riesgo de ejercer violencia",
-    msg: "Gracias por buscar ayuda. Un profesional del equipo de orientación a hombres puede acompañarle.",
-    regla: "Formulario Kobo de hombres; criterios de elegibilidad OPS",
-    datos: "motivo_orientacion_hombres",
-    opts: [
-      { label: "Hablar ahora", to: "H2" },
-      { label: "Que me llamen", to: "H3" } ] },
-
-  I1: { tipo: "Información", nombre: "Funcionario(a): canal institucional",
-    msg: "Información de articulación y canal institucional.",
-    regla: "Pasa siempre a I1a para identificar al funcionario(a)",
-    datos: "entidad",
-    opts: [{ label: "Continuar", to: "I1a" }] },
-
-  I1a: { tipo: "Captura de dato", nombre: "Datos del funcionario(a)", v06: true,
-    msg: "¿Cuál es su nombre, la entidad donde trabaja y un teléfono de contacto?",
-    regla: "Requiere apoyo → H2. Solo información → cierre (N11)",
-    datos: "nombre_funcionario, entidad, telefono_funcionario",
-    opts: [
-      { label: "Requiere apoyo", to: "H2" },
-      { label: "Solo información", to: "N11" } ] },
-
-  N4: { tipo: "Captura de dato", nombre: "Ubicación",
-    msg: "¿Dónde está? Use el botón «Compartir mi ubicación» (1 clic) o escriba departamento, municipio y vereda.",
-    regla: "Define el directorio territorial de rutas",
-    datos: "ubicacion_gps, fuente_ubicacion, departamento, municipio, zona_rural, referencia",
-    opts: [
-      { label: "Compartir mi ubicación (1 clic)", to: "N5" },
-      { label: "Departamento, municipio y vereda", to: "N5" } ] },
-
-  N5: { tipo: "Captura de dato", nombre: "Tipo de violencia", multi: true,
-    msg: "¿Qué le está pasando? Puede elegir varias.",
-    regla: "Selección múltiple",
-    datos: "tipo_violencia",
-    opts: [
-      { label: "Física" }, { label: "Psicológica" }, { label: "Sexual" },
-      { label: "Económica o patrimonial" }, { label: "A través de hijos u otras personas (vicaria)" },
-      { label: "Política" }, { label: "Reproductiva" }, { label: "Prefiero no decir" } ],
-    route: (sel) => sel.includes("Sexual") ? "N5a" : "N6",
-    rutaTexto: "Sexual → N5a · Resto → N6" },
-
-  N5a: { tipo: "Decisión", nombre: "Violencia sexual reciente",
-    msg: "¿Pasó en los últimos 3 días?",
-    regla: "Antes de 72 h: salud urgente",
-    datos: "sexual_72h",
-    opts: [
-      { label: "Sí", to: "R1", flag: "prioridad1" },
-      { label: "No", to: "N6" },
-      { label: "Prefiero no decir", to: "N6" } ] },
-
-  N6: { tipo: "Captura de dato", nombre: "Relación con quien agrede",
-    msg: "¿Quién le hizo esto?",
-    regla: "Pareja o expareja → instrumento pareja; resto → no pareja",
-    datos: "relacion_agresor",
-    opts: ["Pareja actual", "Expareja", "Familiar", "Conocido", "Compañero o jefe de trabajo", "Desconocido", "Prefiero no decir"]
-      .map(l => ({ label: l, to: "N6a" })) },
-
-  N6a: { tipo: "Decisión", nombre: "Agresor de fuerza pública o grupo armado",
-    msg: "¿Esa persona pertenece a la Policía, el Ejército, seguridad privada o un grupo armado?",
-    regla: "Si es fuerza pública: no activar su misma unidad; denuncia en Fiscalía. Si es grupo armado: valorar si la Fuerza Pública empeora la seguridad",
-    datos: "agresor_fuerza_publica, agresor_grupo_armado",
-    opts: ["Sí", "No", "No sé"].map(l => ({ label: l, to: "N7" })) },
-
-  N7: { tipo: "Captura de dato", nombre: "Convivencia y dependencia", questions: true,
-    msg: "¿Vive con esa persona? ¿Depende de ella económicamente?",
-    regla: "—",
-    datos: "cercania, dependencia_economica",
-    qs: [
-      { id: "convive", text: "¿Vive con esa persona?", answers: ["Sí", "No"] },
-      { id: "depende", text: "¿Depende de ella económicamente?", answers: ["Sí", "No"] } ],
-    route: () => "N8", rutaTexto: "N8" },
-
-  N8: { tipo: "Captura de dato", nombre: "Recurrencia",
-    msg: "¿Es la primera vez?",
-    regla: "—", datos: "recurrencia",
-    opts: ["Primera vez", "Segunda vez", "Ha pasado varias veces"].map(l => ({ label: l, to: "N8a" })) },
-
-  N8a: { tipo: "Captura de dato", nombre: "Denuncias y medidas previas", multi: true,
-    msg: "¿Ya presentó denuncia o tiene medidas de protección? ¿Esa persona las ha incumplido?",
-    regla: "Incumplimiento de medidas eleva el riesgo. Guion de denuncia fácil lo continúa la agente",
-    datos: "denuncia_previa, NUNC, medidas_proteccion, incumplimiento_medidas",
-    opts: [
-      { label: "Ya denuncié (número opcional)" }, { label: "Tengo medidas de protección" },
-      { label: "Las ha incumplido", flag: "incumplio" }, { label: "No" } ],
-    route: () => "P1", rutaTexto: "P1" },
-
-  P1: { tipo: "Pretamizaje", nombre: "Pretamizaje", questions: true,
-    msg: "Preguntas A1–A7 (hoja Prioridad)",
-    regla: "Solo si escribe la persona afectada. Prioridad 1: cualquier alerta crítica (A1–A3) o 3 o más moderadas. Prioridad 2: 1 o 2 moderadas. Prioridad 3: ninguna",
-    datos: "A1–A7, prioridad_bot",
-    qs: [
-      { id: "A1", peso: "Crítica", text: "¿Le ha amenazado de muerte o con hacerle daño grave?" },
-      { id: "A2", peso: "Crítica", text: "¿Le ha intentado ahorcar, asfixiar o quitar el aire, o intentó matarle antes?" },
-      { id: "A3", peso: "Crítica", text: "¿Tiene o puede conseguir un arma?" },
-      { id: "A4", peso: "Moderada", text: "¿La violencia ha aumentado en frecuencia o gravedad, o le persigue o controla lo que hace?" },
-      { id: "A5", peso: "Moderada", text: "¿Ha incumplido medidas de protección u órdenes de alejamiento?" },
-      { id: "A6", peso: "Moderada", text: "¿Hay niñas, niños u otras personas a su cargo en riesgo?" },
-      { id: "A7", peso: "Moderada", text: "¿Ha sufrido violencia sexual por parte de esa persona?" }
-    ].map(q => ({ ...q, answers: ["Sí", "No", "Prefiero no decir"] })),
-    route: (ans, st) => {
-      const p = prioridadP1(ans);
-      st.prioridad = Math.min(st.prioridad || 3, p);
-      return p === 1 ? "H1" : p === 2 ? "H2" : "N9";
-    },
-    rutaTexto: "Prioridad 1 → H1 · 2 → H2 · 3 → N9" },
-
-  N9: { tipo: "Captura de dato", nombre: "Enfoque diferencial (opcional)", multi: true,
-    msg: "Si lo desea, cuéntenos un poco más de usted para atenderle mejor.",
-    regla: "Opcional, no bloquea. Activa rutas diferenciales. Respetar nombre y pronombres",
-    datos: "variables_diferenciales",
-    opts: [
-      { label: "Identidad de género" }, { label: "Orientación sexual" },
-      { label: "Pertenencia étnica: indígena o NARP" }, { label: "Pertenencia étnica: otra" },
-      { label: "Discapacidad" }, { label: "Migrante" }, { label: "Lideresa o defensora" },
-      { label: "Víctima del conflicto armado" }, { label: "Zona rural" }, { label: "Omitir" } ],
-    route: (sel) => sel.includes("Pertenencia étnica: indígena o NARP") ? "N9a" : "N10",
-    rutaTexto: "Indígena o NARP → N9a · Resto → N10" },
-
-  N9a: { tipo: "Decisión", nombre: "Jurisdicción (pueblos étnicos)",
-    msg: "Reconociendo su identidad, ¿quiere que su caso lo conozca la Jurisdicción Especial Indígena o la Jurisdicción Ordinaria?",
-    regla: "JEI: orientar a la autoridad de su comunidad e informar a la COCOIN",
-    datos: "jurisdiccion",
-    opts: ["Jurisdicción Especial Indígena", "Jurisdicción Ordinaria", "No sé"].map(l => ({ label: l, to: "N10" })) },
-
-  N10: { tipo: "Decisión", nombre: "Qué necesita",
-    msg: "¿Qué le ayudaría ahora?",
-    regla: "Medidas de emergencia: Cruz Roja tiene 72 h para contactar",
-    datos: "necesidad, solicita_medidas_emergencia",
-    opts: [
-      { label: "Hablar con una profesional", to: "H2" },
-      { label: "Conocer mis derechos y rutas", to: "R2" },
-      { label: "Que me llamen después", to: "H3" },
-      { label: "Un lugar seguro, transporte o alimentación", to: "H2", flag: "medidasEmergencia" } ] },
-
-  R0: { tipo: "Captura de dato", nombre: "Registro de orientación",
-    msg: "Para darle información útil: ¿en qué departamento y municipio está y sobre qué quiere saber?",
-    regla: "Crea registro de orientación en la base SALVIA; no pide nombre ni documento",
-    datos: "id_consulta, fecha_hora, canal, departamento, municipio, tema_consulta",
-    opts: ["Derechos", "Tipos de violencia", "Dónde denunciar", "Medidas de protección", "Apoyo psicosocial", "Otro"]
-      .map(l => ({ label: l, to: "R0a" })) },
-
-  R0a: { tipo: "Derivación", nombre: "Información solicitada",
-    msg: "Información de derechos (Ley 1257 de 2008) y rutas del municipio según el tema. ¿Algo más?",
-    regla: "Si llegó por «No autorizo»: solo estadística anónima, sin datos personales",
-    datos: "informacion_entregada, paso_a_humano",
-    opts: [
-      { label: "Otra consulta", to: "R0" },
-      { label: "Hablar con alguien", to: "H2" },
-      { label: "Terminar", to: "N11" } ] },
-
-  R1: { tipo: "Derivación", nombre: "Salud urgente",
-    msg: "Acuda a urgencias antes de 72 h: atención integral, anticoncepción de emergencia y profilaxis. Puede denunciar en la Fiscalía, Línea 122.",
-    regla: "Prioridad 1. Evitar preguntas forenses extensas",
-    datos: "ruta_informada",
-    opts: [{ label: "Continuar", to: "H1" }] },
-
-  R2: { tipo: "Derivación", nombre: "Rutas según el caso",
-    msg: "Le mostramos la ruta que aplica con las entidades de su municipio.",
-    regla: "Orden: salud si hay lesiones; Comisaría si es ámbito familiar; Fiscalía en otros ámbitos; UNP si es ámbito político",
-    datos: "ruta_informada",
-    opts: [
-      { label: "Entendido", to: "N11" },
-      { label: "Hablar con alguien", to: "H2" } ] },
-
-  H2: { tipo: "Handoff", nombre: "Profesional estándar",
-    msg: "¿Quiere hablar ahora con una profesional o prefiere que le llamemos?",
-    regla: "Riesgo alto o extremo → Seguimiento de Riesgo; moderado o bajo → Seguimiento general",
-    datos: "hora_handoff",
-    opts: [
-      { label: "Ahora", to: "HD" },
-      { label: "Prefiero que me llamen", to: "H3" } ] },
-
-  HD: { tipo: "Decisión", nombre: "¿Hay agente disponible?", v06: true,
-    msg: "(Verificación del sistema) ¿Hay una agente disponible para atender ahora?",
-    regla: "Sí: atiende la agente y luego cierre. No: guardar el caso pendiente (HG)",
-    datos: "agente_disponible",
+  // 5. Atención humana
+  HD: { tipo: "Handoff", nombre: "¿Hay agente disponible?", fase: "5. Atención humana",
+    msg: "",
+    regla: "Con agente, conexión o llamada inmediata; sin agente, HG.",
+    datos: "agente_disponible · Obligatorio",
     opts: [
       { label: "Sí: atiende la agente", to: "N11" },
-      { label: "No hay agente", to: "HG" } ] },
-
-  HG: { tipo: "Captura de dato", nombre: "Caso pendiente en cola", v06: true,
-    msg: "Guardamos su caso y una agente le contactará lo antes posible. Si está en peligro, llame al 123.",
-    regla: "Guarda el caso pendiente en Mi SALVIA, en cola por prioridad, con recontacto agendado. Prioridad 1: muestra el 123 y avisa a la Gestora",
-    datos: "estado_caso (pendiente en cola), canal_recontacto, horario",
-    opts: [{ label: "Caso guardado en cola", to: "N11" }] },
-
-  H3: { tipo: "Handoff", nombre: "Contacto agendado",
-    msg: "¿En qué momento del día y a qué hora le podemos llamar? ¿A qué número? ¿Tiene un teléfono adicional? ¿Podemos dejar mensaje?",
-    regla: "Medio seguro de recontacto. Horario especial: ver hoja Prioridad",
-    datos: "canal_recontacto, horario, telefono_adicional, permite_mensaje",
+      { label: "No hay agente disponible", to: "HG" } ] },
+  HG: { tipo: "Sistema", nombre: "Sin agente: guardar y agendar", fase: "5. Atención humana",
+    msg: "Estamos asignando a un(a) agente para tu caso. Por favor espera. Si estás en peligro, llama al 123.",
+    regla: "Desplegar este mensaje informativo siempre que el sistema determine en HD que no hay una agente disponible, independientemente de la modalidad de atención seleccionada. No cerrar automáticamente la conversación ni solicitar a la persona que vuelva a comunicarse más tarde.",
+    datos: "en_cola, prioridad · Obligatorio",
     opts: [
-      { label: "Datos de recontacto registrados (sí permite mensaje)", to: "N11" },
-      { label: "Datos de recontacto registrados (no permite mensaje)", to: "N11" } ] },
+      { label: "Tras la gestión de recontacto", to: "N11" } ] },
 
-  N11: { tipo: "Cierre", nombre: "Cierre",
-    msg: "SALVIA hará seguimiento a las entidades y estará atenta a cualquier barrera. Su número de caso es [código]. Puede escribirnos o llamar al 155 cuando lo necesite; en emergencia, 123.",
-    regla: "Antes de cerrar, verificar de nuevo seguridad y medio de recontacto",
-    datos: "codigo_caso",
-    opts: [{ label: "Cierre mostrado", to: "N11a" }] },
-
-  N11a: { tipo: "Decisión", nombre: "¿Necesita algo más?", v06: true,
-    msg: "¿Necesita algo más?",
-    regla: "Ningún trámite se cierra sin preguntar. Cada nuevo trámite o ayuda a otra persona genera un registro nuevo enlazado al anterior (id_tramite_relacionado)",
-    datos: "necesita_algo_mas, tipo_nuevo_tramite, id_tramite_relacionado",
+  // 6. Cierre
+  N11: { tipo: "Cierre", nombre: "Cierre del trámite", fase: "6. Cierre",
+    msg: "Gracias por confiar en SALVIA. Tu número de atención es [código]. Puedes escribirnos o llamar al 155 cuando lo necesites. Si estás en peligro, llama al 123.",
+    regla: "Exclusivo de ruta crítica tras atención o recontacto; ordinaria cierra en N0.",
+    datos: "codigo_caso · Obligatorio",
     opts: [
-      { label: "No, es todo", to: "S1" },
-      { label: "Sí: nuevo trámite", to: "N1" },
-      { label: "Ayudar a otra persona", to: "T1" } ] },
-
-  S1: { tipo: "Información", nombre: "Seguimiento",
-    msg: "Recontacto según nivel de riesgo (hoja Prioridad) para verificar respuesta de las entidades, barreras y cambios en el riesgo.",
-    regla: "Barrera → Alerta por Barreras · No contesta → protocolo 3x3 · Riesgo aumenta → reclasificar o E1",
-    datos: "estado_ruta, barreras, nivel_riesgo_actual",
+      { label: "Cierre mostrado", to: "N11a" } ] },
+  N11a: { tipo: "Decisión", nombre: "¿Necesitas algo más?", fase: "6. Cierre",
+    msg: "Antes de despedirnos, ¿hay alguna otra situación en la que podamos ayudarte?",
+    regla: "Si desea realizar otro reporte, reiniciar el flujo en N1. Si no requiere ayuda urgente, continuar a N2 y posteriormente a N3 para seleccionar el perfil de reporte. No omitir la autorización de datos personales.",
+    datos: "id_tramite_relacionado · Obligatorio",
     opts: [
-      { label: "Accedió", to: "FIN" },
-      { label: "No accedió", to: "FIN" },
-      { label: "Hay barrera (Alerta por Barreras)", to: "FIN" },
-      { label: "No contesta (protocolo 3x3)", to: "FIN" },
-      { label: "El riesgo aumentó", to: "E1" } ] },
-
-  X1: { tipo: "Decisión", nombre: "Mensajes de burla o acoso",
-    msg: "Si no puede escribir libremente, responda sí o no: ¿está en una situación de riesgo?",
-    regla: "Si persiste: avisar a Gestoras o coordinación. Nunca cerrar sin descartar riesgo",
-    datos: "registro_uso_indebido",
+      { label: "Sí, quiero realizar otro reporte", to: "N1" },
+      { label: "No, por ahora es todo", to: "FINb" } ] },
+  FINb: { tipo: "Cierre", nombre: "Despedida", fase: "6. Cierre",
+    msg: "Recuerda que Salvia está aquí para ti 🪻.",
+    regla: "El seguimiento lo hacen las agentes según el protocolo; no es parte del chatbot.",
+    datos: "fecha_hora_fin · Obligatorio",
     opts: [
-      { label: "Sí", to: "E1" },
-      { label: "No (recordar misionalidad, cerrar y registrar)", to: "FIN" } ] },
+      { label: "Fin de la conversación", to: "FIN" } ] },
+
+  // 3. Autorización
+  N2: { tipo: "Decisión", nombre: "Autorización de datos personales", fase: "3. Autorización",
+    msg: "Antes de continuar, tu información será tratada bajo la ley 1581 de 2012. De acuerdo con esta información, ¿autorizas al Ministerio de Igualdad y Equidad -En Liquidación- a tratar tus datos personales? Conoce más: https: info.salvia-colombia.co/tratamiento-de-datos/",
+    regla: "Registrar Sí/No. Si no autoriza, no desplegar formulario.",
+    datos: "autorizacion_datos · Obligatorio",
+    opts: [
+      { label: "Sí, autorizo", to: "N3" },
+      { label: "No autorizo", to: "FINa" } ] },
+  FINa: { tipo: "Cierre", nombre: "Finalización por no autorización", fase: "3. Autorización",
+    msg: "Gracias por comunicarte con SALVIA. Recuerda que puedes llamar a la Línea 155 si necesitas orientación o al 123 si estás en una situación de emergencia. Estamos aquí para ayudarte cuando lo necesites.",
+    regla: "No solicitar información adicional ni iniciar acciones de recontacto.",
+    datos: "No_autorización_del_tratamiento_de_datos_personales · Obligatorio",
+    opts: [
+      { label: "Fin de la conversación", to: "FIN" } ] },
+
+  // 4.0 · Reporte ordinario: selección del perfil
+  N3: { tipo: "Decisión", nombre: "Tipo de reporte / selección de ruta", fase: "4.0 · Reporte ordinario: selección del perfil",
+    msg: "Gracias. Para poder orientarte mejor, ¿cuál de estas opciones describe el motivo por el que nos contactas?",
+    regla: "Selección única obligatoria. Guardar el tipo de reporte según la categoría del formulario (víctima, tercero, familiar u hombre con posibilidad de ejercer violencia). N3a es común; al finalizarlo se abre exclusivamente la rama seleccionada. No recorrer los otros perfiles.",
+    datos: "tipo_reporte · Obligatorio",
+    opts: [
+      { label: "1. Soy víctima de violencias contra las mujeres y/o basada en género\n2. Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.\n3. Soy familiar de una víctima de feminicidio\n4. Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género", to: "N3a", flag: "victima" } ] },
+
+  // 4.0 · Reporte ordinario: ajustes comunes
+  N3a: { tipo: "Decisión", nombre: "Ajustes razonables", fase: "4.0 · Reporte ordinario: ajustes comunes",
+    msg: "Queremos que puedas recibir atención en condiciones adecuadas. ¿Necesitas alguno de estos apoyos o ajustes?",
+    regla: "Selección única obligatoria. Después de registrar el ajuste, consultar tipo_reporte y desplegar únicamente la secuencia correspondiente. Cada rama termina en N0 → Fin de la conversación; no encadenar perfiles.",
+    datos: "ajuste_razonable · Obligatorio",
+    rutaTexto: "Víctima → V01 · Tercero → T01 · Familiar → F01 · Hombre → M01",
+    redirect: (run) => perfilInicio(run),
+    opts: [
+      { label: "Guía-intérprete para personas sordociegas.", to: "V01" },
+      { label: "Intérprete de idiomas.", to: "V01" },
+      { label: "traducción (otra lengua distinta al español).", to: "V01" },
+      { label: "Apoyos para la comunicación (pictogramas, tableros, comunicación aumentativa, etc.).", to: "V01" },
+      { label: "Información en formatos accesibles (lectura fácil, macrotipo, audio, braille).", to: "V01" },
+      { label: "Adecuaciones de accesibilidad física (rampas, ascensor, barandas, silla adecuada, etc.).", to: "V01" },
+      { label: "Dispositivos o ayudas técnicas (silla de ruedas, bastón, audífonos, lector de pantalla, etc.).", to: "V01" },
+      { label: "Presencia de una persona de confianza durante la atención y mediación con funcionarios.", to: "V01" },
+      { label: "Transporte seguro o acompañamiento para desplazarse a las instituciones.", to: "V01" },
+      { label: "No informa.", to: "V01" },
+      { label: "No requiere.", to: "V01" } ] },
+
+  // 4.1 · Soy víctima de violencias contra las mujeres y/o basada en género
+  V01: { tipo: "Captura de dato", nombre: "Nombres de la víctima", fase: "4.1 · Soy víctima de violencias contra las mujeres y/o basada en género",
+    msg: "¿Podrías compartirnos tus nombres?",
+    regla: "Ingreso exclusivo desde N3a si se seleccionó este perfil. Una pregunta por mensaje.",
+    datos: "nombres_victima · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "V02" } ] },
+  V02: { tipo: "Captura de dato", nombre: "Apellidos de la víctima", fase: "4.1 · Soy víctima de violencias contra las mujeres y/o basada en género",
+    msg: "Gracias. ¿podrías decirnos también tus apellidos?",
+    regla: "Una pregunta por mensaje.",
+    datos: "apellidos_victima · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "V02a" } ] },
+  V02a: { tipo: "Documento de identificación", nombre: "Número de documento de identificación", fase: "4.1 · Soy víctima de violencias contra las mujeres y/o basada en género",
+    msg: "¿Cuál es tu número de documento de identificación?",
+    regla: "Validar formato numérico, sin puntos, espacios ni caracteres especiales.",
+    datos: "numero_documento · Obligatorio",
+    opts: [
+      { label: "Escribe el número de documento", to: "V03" },
+      { label: "Confirma el número informado", to: "V03" } ] },
+  V03: { tipo: "Captura de dato", nombre: "Número seguro", fase: "4.1 · Soy víctima de violencias contra las mujeres y/o basada en género",
+    msg: "¿A qué número podemos llamarte de forma segura?",
+    regla: "Una pregunta por mensaje",
+    datos: "teléfono_víctima · Obligatorio",
+    opts: [
+      { label: "Escribe el número", to: "V04" },
+      { label: "Confirma el número informado", to: "V04" } ] },
+  V04: { tipo: "Captura de dato", nombre: "Mejor hora de contacto para devolver la llamada a la víctima", fase: "4.1 · Soy víctima de violencias contra las mujeres y/o basada en género",
+    msg: "¿A qué hora te quedaría mejor recibir nuestra llamada?",
+    regla: "Una pregunta por mensaje.",
+    datos: "hora_contacto_victima · No obligatoria",
+    opts: [
+      { label: "Indica la hora (hh:mm, a. m. / p. m.)", to: "V05" },
+      { label: "A cualquier hora", to: "V05" },
+      { label: "No responde (no es obligatoria)", to: "V05" } ] },
+  V05: { tipo: "Captura de dato", nombre: "Descripción de los hechos", fase: "4.1 · Soy víctima de violencias contra las mujeres y/o basada en género",
+    msg: "Cuéntanos, con tus propias palabras, qué ha sucedido. Comparte la información que consideres importante.",
+    regla: "Una pregunta por mensaje. Registrar obligatoriamente la descripción de los hechos. Una vez diligenciadas las preguntas obligatorias y registrado exitosamente el reporte, continuar a N0 (confirmación del reporte). No formular preguntas adicionales de seguridad ni desplegar otro perfil de reporte.",
+    datos: "descripcion_hechos · Obligatorio",
+    opts: [
+      { label: "Describe los hechos (texto libre)", to: "N0" } ] },
+
+  // 4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.
+  T01: { tipo: "Captura de dato", nombre: "El reporte se hace", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿Prefieres hacer este reporte de manera anónima o a nombre propio?",
+    regla: "Ingreso exclusivo desde N3a si se seleccionó este perfil. Una pregunta por mensaje.",
+    datos: "modalidad_reporte · Obligatorio",
+    opts: [
+      { label: "Anónimo", to: "T05" },
+      { label: "A nombre propio", to: "T02" } ] },
+  T02: { tipo: "Captura de dato", nombre: "Nombre de quien reporta", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿Podrías compartirnos tu nombre?",
+    regla: "Una pregunta por mensaje. Solo si el reporte es a nombre propio.",
+    datos: "nombre_reportante · Obligatoria si es a nombre propio",
+    opts: [
+      { label: "Responde con texto libre", to: "T03" } ] },
+  T03: { tipo: "Captura de dato", nombre: "Apellido de quien reporta", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "Gracias, ¿podrías decirnos también tus apellidos?",
+    regla: "Una pregunta por mensaje. Solo si el reporte es a nombre propio.",
+    datos: "apellido_reportante · Obligatoria si es a nombre propio",
+    opts: [
+      { label: "Responde con texto libre", to: "T04" } ] },
+  T04: { tipo: "Documento de identificación", nombre: "Número de documento de identificación", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿Cuál es tu número de documento de identificación?",
+    regla: "Validar formato numérico, sin puntos, espacios ni caracteres especiales.",
+    datos: "numero_documento · Obligatorio",
+    opts: [
+      { label: "Escribe el número de documento", to: "T05" },
+      { label: "Confirma el número informado", to: "T05" } ] },
+  T05: { tipo: "Captura de dato", nombre: "¿La víctima tiene conocimiento de este reporte?", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿La víctima tiene conocimiento de este reporte?",
+    regla: "Una pregunta por mensaje. Registrar obligatoriamente la respuesta afirmativa o negativa sobre el conocimiento que tiene la víctima del reporte. Independientemente de la respuesta, continuar a T06.",
+    datos: "victima_sabe_reporte · Obligatorio",
+    opts: [
+      { label: "Sí", to: "T06" },
+      { label: "No", to: "T06" } ] },
+  T06: { tipo: "Captura de dato", nombre: "Nombres de la víctima", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿Podrías compartirnos el nombre de la persona víctima?",
+    regla: "Una pregunta por mensaje.",
+    datos: "nombres_victima · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "T07" } ] },
+  T07: { tipo: "Captura de dato", nombre: "Apellidos de la víctima", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿Cuáles son los apellidos de la persona víctima?",
+    regla: "Una pregunta por mensaje.",
+    datos: "apellidos_victima · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "T08" } ] },
+  T08: { tipo: "Captura de dato", nombre: "Teléfono de contacto en Colombia de la víctima", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿Cuál es el número de teléfono de la persona víctima?",
+    regla: "Una pregunta por mensaje.",
+    datos: "telefono_victima · Obligatorio",
+    opts: [
+      { label: "Escribe el número", to: "T08a" },
+      { label: "Confirma el número informado", to: "T08a" } ] },
+  T08a: { tipo: "Captura de dato", nombre: "Mejor hora de contacto para devolverle la llamada", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "¿En qué horario sería más seguro comunicarnos por teléfono con la víctima?",
+    regla: "Una pregunta por mensaje. Permitir omitir sin bloquear. Solicitar si hay disposición para llamada; si no, omitir.",
+    datos: "hora_contacto_víctima · No obligatoria",
+    opts: [
+      { label: "Indica la hora (hh:mm, a. m. / p. m.)", to: "T09" },
+      { label: "A cualquier hora", to: "T09" },
+      { label: "Omite el horario (no bloquea)", to: "T09" } ] },
+  T09: { tipo: "Captura de dato", nombre: "Descripción de los hechos", fase: "4.2 · Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.",
+    msg: "Cuéntanos, con tus propias palabras, qué ha sucedido. Comparte la información que consideres importante.",
+    regla: "Una pregunta por mensaje. Al completar esta rama, pasar a N0 (confirmación del reporte); no abrir otro perfil.",
+    datos: "descripcion_hechos · Obligatorio",
+    opts: [
+      { label: "Describe los hechos (texto libre)", to: "N0" } ] },
+
+  // 4.3 · Soy familiar de una víctima de feminicidio
+  F01: { tipo: "Captura de dato", nombre: "Nombre de quien reporta", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "Estamos aquí para acompañarte. Para empezar, ¿podrías compartirnos tu nombre?",
+    regla: "Ingreso exclusivo desde N3a si se seleccionó el perfil familiar. Una pregunta por mensaje.",
+    datos: "nombre_reportante · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "F02" } ] },
+  F02: { tipo: "Captura de dato", nombre: "Apellido de quien reporta", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "Gracias, ¿podrías decirnos también tus apellidos?",
+    regla: "Una pregunta por mensaje.",
+    datos: "apellido_reportante · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "F02a" } ] },
+  F02a: { tipo: "Documento de identificación", nombre: "Número de documento de identificación", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "¿Cuál es tu número de documento de identificación?",
+    regla: "Validar formato numérico, sin puntos, espacios ni caracteres especiales.",
+    datos: "numero_documento · Obligatorio",
+    opts: [
+      { label: "Escribe el número de documento", to: "F03" },
+      { label: "Confirma el número informado", to: "F03" } ] },
+  F03: { tipo: "Captura de dato", nombre: "Parentesco o vínculo con la persona", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "¿Qué parentesco o vínculo tenías con tu ser querido?",
+    regla: "Una pregunta por mensaje.",
+    datos: "vinculo · Obligatorio",
+    opts: [
+      { label: "Familia", to: "F04" },
+      { label: "Familia social", to: "F04" },
+      { label: "Otra", to: "F04" } ] },
+  F04: { tipo: "Captura de dato", nombre: "Teléfono de contacto en Colombia de quien reporta", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "¿A qué número de teléfono podemos contactarte para brindarte acompañamiento?",
+    regla: "Una pregunta por mensaje.",
+    datos: "telefono_reportante · Obligatorio",
+    opts: [
+      { label: "Escribe el número", to: "F05" },
+      { label: "Confirma el número informado", to: "F05" } ] },
+  F05: { tipo: "Captura de dato", nombre: "Mejor hora de contacto para devolverle la llamada", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "¿A qué hora te quedaría mejor recibir nuestra llamada?",
+    regla: "Una pregunta por mensaje. Permitir omitir sin bloquear. Solicitar si hay disposición para llamada; si no, omitir.",
+    datos: "hora_contacto_reportante · No obligatoria",
+    opts: [
+      { label: "Indica la hora (hh:mm, a. m. / p. m.)", to: "F06" },
+      { label: "A cualquier hora", to: "F06" },
+      { label: "Omite el horario (no bloquea)", to: "F06" } ] },
+  F06: { tipo: "Captura de dato", nombre: "Nombres de la víctima", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "¿Podrías compartirnos los nombres de tu ser querido?",
+    regla: "Una pregunta por mensaje.",
+    datos: "nombres_victima · No obligatoria",
+    opts: [
+      { label: "Responde con texto libre", to: "F07" },
+      { label: "Omite (no es obligatoria)", to: "F07" } ] },
+  F07: { tipo: "Captura de dato", nombre: "Apellidos de la víctima", fase: "4.3 · Soy familiar de una víctima de feminicidio",
+    msg: "¿Y sus apellidos?",
+    regla: "Una pregunta por mensaje.",
+    datos: "apellidos_victima · No obligatoria",
+    opts: [
+      { label: "Responde con texto libre", to: "N0" },
+      { label: "Omite (no es obligatoria)", to: "N0" } ] },
+
+  // 4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género
+  M01: { tipo: "Captura de dato", nombre: "Nombre de quien reporta", fase: "4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género",
+    msg: "¿Podrías compartirnos tu nombre?",
+    regla: "Ingreso exclusivo desde N3a si se seleccionó este perfil. Una pregunta por mensaje.",
+    datos: "nombre_reportante · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "M02" } ] },
+  M02: { tipo: "Captura de dato", nombre: "Apellido de quien reporta", fase: "4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género",
+    msg: "Gracias. ¿Podrías decirnos también tus apellidos?",
+    regla: "Una pregunta por mensaje.",
+    datos: "apellido_reportante · Obligatorio",
+    opts: [
+      { label: "Responde con texto libre", to: "M02a" } ] },
+  M02a: { tipo: "Documento de identificación", nombre: "Número de documento de identificación", fase: "4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género",
+    msg: "¿Cuál es tu número de documento de identificación?",
+    regla: "Validar formato numérico, sin puntos, espacios ni caracteres especiales.",
+    datos: "numero_documento · Obligatorio",
+    opts: [
+      { label: "Escribe el número de documento", to: "M03" },
+      { label: "Confirma el número informado", to: "M03" } ] },
+  M03: { tipo: "Captura de dato", nombre: "Teléfono de contacto en Colombia de quien reporta", fase: "4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género",
+    msg: "¿A qué número de teléfono podemos contactarte?",
+    regla: "Una pregunta por mensaje.",
+    datos: "telefono_reportante · Obligatorio",
+    opts: [
+      { label: "Escribe el número", to: "M04" },
+      { label: "Confirma el número informado", to: "M04" } ] },
+  M04: { tipo: "Captura de dato", nombre: "Mejor hora de contacto para devolverle la llamada", fase: "4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género",
+    msg: "¿A qué hora te quedaría mejor recibir nuestra llamada?",
+    datos: "hora_contacto_reportante · No obligatoria",
+    opts: [
+      { label: "Indica la hora (hh:mm, a. m. / p. m.)", to: "M05" },
+      { label: "A cualquier hora", to: "M05" },
+      { label: "No responde (no es obligatoria)", to: "M05" } ] },
+  M05: { tipo: "Captura de dato", nombre: "Descripción de los hechos", fase: "4.4 · Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género",
+    msg: "Gracias por buscar ayuda. Cuéntanos qué está sucediendo y qué te ha motivado a contactarnos.",
+    regla: "Una pregunta por mensaje. Al completar esta rama, pasar a N0 (confirmación del reporte); no abrir otro perfil.",
+    datos: "descripcion_hechos · Obligatorio",
+    opts: [
+      { label: "Describe lo que sucede (texto libre)", to: "N0" } ] },
+
+  // 6. Cierre
+  N0: { tipo: "Cierre", nombre: "Confirmación del reporte", fase: "6. Cierre",
+    msg: "Gracias por comunicarte con SALVIA y por compartir esta información. Hemos recibido tu reporte. Tu número de atención es [código]. Nuestro equipo te llamará para brindarte acompañamiento. Recuerda que puedes volver a comunicarte con SALVIA siempre que lo necesites. Recuerda que la línea 155 SALVIA está aquí para ti 🪻.",
+    regla: "Confirmar recepción tras diligenciamiento. Respetar disposición de llamada; sin nueva pregunta de seguridad en la ruta ordinaria.",
+    datos: "reporte_recibido",
+    opts: [
+      { label: "Confirmación mostrada", to: "FIN" } ] },
+
+  // Reglas globales
+  X1: { tipo: "Decisión", nombre: "Moderación de la conversación", fase: "Reglas globales",
+    msg: "Estoy aquí para brindarte acompañamiento. ¿Te gustaría recibir ayuda de SALVIA?",
+    regla: "Aplicar ante mensajes reiterados de burla, acoso o contenido ajeno al propósito de SALVIA. Si se identifican señales de riesgo, activar directamente E0. Si ya existe una respuesta en N1, no repetir la pregunta de seguridad, salvo que se identifiquen nuevos indicios de riesgo.",
+    datos: "resultado_moderacion · Obligatorio",
+    opts: [
+      { label: "Sí, necesito ayuda. (retoma el flujo)", to: "N1" },
+      { label: "No, gracias.", to: "FINb" },
+      { label: "Se identifican señales de riesgo", to: "E0" } ] },
 };
 
-/* Reglas globales: activas en todos los nodos */
+/* Primer nodo de la rama según el perfil elegido en N3 */
+const PERFILES = {
+  victima: { label: "Víctima", inicio: "V01" },
+  tercero: { label: "Tercero", inicio: "T01" },
+  familiar: { label: "Familiar de víctima de feminicidio", inicio: "F01" },
+  hombre: { label: "Hombre que puede ejercer violencias", inicio: "M01" },
+};
+function perfilInicio(run) {
+  const p = Object.keys(PERFILES).find(k => run && run.flags && run.flags[k]);
+  return p ? PERFILES[p].inicio : null;
+}
+
+/* Reglas globales del árbol v03 */
 const GLOBAL_RULES = [
-  { id: "SALIR", label: "SALIR", desc: "Cierra la vista y muestra un mensaje neutro.", to: "FIN" },
-  { id: "RIESGO", label: "Palabra de riesgo", desc: "«me va a matar», «está aquí», «me tiene encerrada», «ayuda» → E1", to: "E1" },
-  { id: "DESAP", label: "Desaparición", desc: "«desaparecida», «no aparece», «no sé dónde está» → AR1", to: "AR1" },
-  { id: "HUMANO1", label: "Hablar con alguien (con riesgo)", desc: "Pide hablar con alguien o 3 respuestas no entendidas, con contenido de riesgo", to: "H1" },
-  { id: "HUMANO2", label: "Hablar con alguien (sin riesgo)", desc: "Pide hablar con alguien o 3 respuestas no entendidas, sin contenido de riesgo", to: "H2" },
-  { id: "BURLA", label: "Burla o acoso", desc: "→ X1 (siempre se descarta riesgo antes de cerrar)", to: "X1" },
+  { id: "SALIR", label: "SALIR", desc: "La persona escribe SALIR: se cierra la conversación de inmediato (aviso de Na).", to: "FIN" },
+  { id: "BURLA", label: "Burla o acoso (X1)", desc: "Mensajes reiterados de burla, acoso o ajenos al propósito de SALVIA → X1", to: "X1" },
+  { id: "RIESGO", label: "Señales de riesgo", desc: "Se identifican señales de riesgo → E0 (regla de X1)", to: "E0" },
 ];
 
-/* Regla de prioridad del pretamizaje (hoja Prioridad) */
-function prioridadP1(ans) {
-  const criticas = ["A1", "A2", "A3"].filter(k => ans[k] === "Sí").length;
-  const moderadas = ["A4", "A5", "A6", "A7"].filter(k => ans[k] === "Sí").length;
-  if (criticas > 0 || moderadas >= 3) return 1;
-  if (moderadas >= 1) return 2;
-  return 3;
-}
+/* El árbol v03 ya no tiene pretamizaje; se deja para leer pruebas antiguas */
+function prioridadP1() { return 3; }
 
 const NODE_ORDER = Object.keys(NODES);
