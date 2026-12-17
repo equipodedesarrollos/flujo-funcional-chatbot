@@ -6,7 +6,7 @@
    «FIN» marca el final de la conversación. */
 
 const TREE_VERSION = "v03";
-const TREE_LABEL = "Árbol v03 · 15-12-2026";
+const TREE_LABEL = "Versión final del árbol · 15-12-2026";
 
 const NODES = {
 
