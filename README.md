@@ -1,6 +1,6 @@
 # Flujo Funcional Chatbot · SALVIA
 
-Plataforma de la Oficina de Desarrollos SALVIA para las pruebas funcionales del chatbot. Trabaja con el árbol de decisión v03 del 15 de diciembre de 2026.
+Plataforma del Equipo Desarrollos SALVIA para las pruebas funcionales del chatbot. Trabaja con el árbol de decisión v03 del 15 de diciembre de 2026.
 
 Para abrirla: https://oficinadedesarrollosalvia.github.io/flujo-funcional-chatbot/
 
