@@ -46,6 +46,7 @@ const DB = (() => {
       put: (u) => tx(USERS, "readwrite", s => s.put(u)),
       get: (correo) => tx(USERS, "readonly", s => s.get(correo)),
       all: () => tx(USERS, "readonly", s => s.getAll()),
+      del: (correo) => tx(USERS, "readwrite", s => s.delete(correo)),
     },
     // bitácora: solo se agrega, nunca se edita ni se borra desde la app
     log: {

@@ -143,7 +143,7 @@ function valSections(runs, mode) {
     sec("realizadas", "Validaciones realizadas", `<table><thead><tr><th>Fecha</th><th>Validación</th><th>Resultado</th><th>Estado</th></tr></thead><tbody>
       ${VAL.validaciones.map(v => `<tr><td>${v[0]}</td><td><b>${esc(v[1])}</b></td><td>${esc(v[2])}</td><td><span class="pill ${v[3] === "Falla" ? "Falla" : v[3] === "Cumple" || v[3] === "Completada" || v[3] === "Analizado" || v[3] === "Sin cambios" ? "Pasa" : "curso"}">${v[3]}</span></td></tr>`).join("")}</tbody></table>`,
       "Todo lo revisado sobre el bot y su flujo, en orden de fecha."),
-    sec("recorridos", `Recorridos de verificación del ${TREE_LABEL}`, `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
+    sec("recorridos", "Recorridos de verificación del árbol", `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
       ${VAL.recorridos.map(r => `<tr><td><b>${r.id}</b></td><td>${esc(r.nombre)}</td><td class="vroute">${esc(r.esperado)}${r.ok ? "" : `<br><span class="muted small">${esc(r.error)}</span>`}</td><td><span class="pill ${r.ok ? "Pasa" : "Falla"}">${r.ok ? "Cumple" : "Falla"}</span></td></tr>`).join("")}</tbody></table>`,
       `${VAL.recorridos.filter(r => r.ok).length} de ${VAL.recorridos.length} rutas llegan al destino esperado (${VAL.recorridosFecha}). Se ejecutaron con la lógica de esta app para verificar el árbol ${TREE_VERSION}; no reemplazan las pruebas en el bot real, que se registran en «Ejecutar prueba».`),
     sec("criterios", "Criterios de salida", `<table><thead><tr><th>Criterio</th><th>Valor actual</th><th>Meta</th><th>Cumple</th></tr></thead><tbody>
@@ -208,7 +208,7 @@ function bindValidacion() {
       .verdict-box{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#fde8e6;margin-bottom:10px}.verdict-box.ok{background:#e4f5eb}.vb-ico{font-size:22px;font-weight:bold}
       .mp{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mp-col{border:1px solid #ddd;border-radius:10px}.mp-head{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #ddd}.mp-head span{display:block;font-size:11px;color:#666}.mp-ic{display:none!important}.mp-item{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #eee}.mp-item p{margin:3px 0 0}.mp-n{display:none}.mp-id{font-weight:700;color:#9c2c25}.mp-tags span{font-size:10px;border:1px solid #ccc;border-radius:8px;padding:0 5px;margin-right:3px}.mp-lbl{font-weight:700;font-size:10px}.mp-more{display:none} tr{page-break-inside:avoid} .vrun-head{margin:10px 0 4px}
     </style></head><body>
-    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">${TREE_LABEL} · generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")}</div></div></header>
+    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">Generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")}</div></div></header>
     ${valSections(runs, "report")}</body></html>`;
     download(`Validacion_chatbot_SALVIA_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
   };

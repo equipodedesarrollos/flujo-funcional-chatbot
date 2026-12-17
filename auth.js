@@ -13,11 +13,24 @@ const ROLES = {
 /* Administrador inicial: existe en todos los navegadores. La clave se entrega aparte
    y conviene cambiarla en el primer ingreso (botón «Clave»). */
 const ADMIN_INICIAL = {
-  correo: "admin@salvia.local", nombre: "Administrador SALVIA", rol: "Administrador",
+  correo: "desarrollo02@salvia.gov.co", nombre: "Administrador SALVIA", rol: "Administrador",
   sal: "d0f8788883cbe6653e8e3103",
   clave: "pbkdf2:a4ae01ce0cfec9858568f300915f260a0823f9d1589c601b3092066ab31cc751",
 };
+// Correo que usó el administrador antes del cambio a desarrollo02@salvia.gov.co
+const ADMIN_CORREO_ANTERIOR = "admin@salvia.local";
+
 async function asegurarAdmin() {
+  // Si en este navegador existe el administrador con el correo anterior, se pasa al nuevo
+  // conservando su clave, y la sesión abierta sigue activa con el correo nuevo.
+  try {
+    const viejo = await DB.users.get(ADMIN_CORREO_ANTERIOR);
+    if (viejo && !(await DB.users.get(ADMIN_INICIAL.correo))) {
+      await DB.users.put({ ...viejo, correo: ADMIN_INICIAL.correo });
+      await DB.users.del(ADMIN_CORREO_ANTERIOR);
+      if (Auth.user && Auth.user.correo === ADMIN_CORREO_ANTERIOR) { Auth.user.correo = ADMIN_INICIAL.correo; Auth.touch(); }
+    }
+  } catch (e) { console.warn("No se pudo actualizar el correo del administrador", e); }
   try { if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...ADMIN_INICIAL, creado: new Date().toISOString(), activo: true }); }
   catch (e) { console.warn("No se pudo crear el administrador inicial", e); }
 }
@@ -104,41 +117,53 @@ async function eventosDe(runId) {
 let LOGIN_MSG = "", LOGIN_OK = "";
 
 function viewLogin() {
-  // Pantalla dividida: a la izquierda la presentación de la plataforma, a la derecha el formulario
+  // Pantalla de ingreso: presentación de la plataforma a la izquierda y formulario a la derecha
   return `<div class="login-wrap">
     <div class="login-split">
       <aside class="login-marca">
-        <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
-        <h2>Pruebas funcionales del chatbot SALVIA</h2>
-        <p class="lm-txt">Aquí se ejecutan y documentan las pruebas del bot en WhatsApp y chat web, siguiendo el árbol de decisión vigente.</p>
-        <ol class="lm-pasos">
+        <img src="isotipo-blanco.png" alt="" class="lm-isotipo" aria-hidden="true">
+        <div class="lm-top">
+          <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
+          <h2>Plataforma de gestión de pruebas <em>Chatbot</em></h2>
+          <p class="lm-txt">Ejecución y seguimiento de las pruebas funcionales del chatbot SALVIA en WhatsApp y chat web.</p>
+        </div>
+        <ul class="lm-pasos">
           <li><b>Ejecute</b><span>Recorra el árbol nodo por nodo mientras conversa con el bot.</span></li>
           <li><b>Evidencie</b><span>Marque si cumple y adjunte el pantallazo de cada paso.</span></li>
-          <li><b>Haga seguimiento</b><span>Consulte métricas, hallazgos y la bitácora de cada persona.</span></li>
-        </ol>
-        <p class="lm-ver">${esc(typeof TREE_LABEL !== "undefined" ? TREE_LABEL : "")}</p>
+          <li><b>Haga seguimiento</b><span>Consulte métricas, hallazgos y la bitácora del equipo.</span></li>
+        </ul>
       </aside>
       <section class="login" id="login-card">
         <img src="logo-salvia.png" alt="SALVIA" class="login-logo">
-        <h2>Ingresar</h2>
-        <p class="muted">Use el correo y la clave que le asignó el administrador.</p>
+        <p class="login-hola">Le damos la bienvenida</p>
+        <h2>Ingrese a la plataforma</h2>
         ${LOGIN_OK ? `<p class="login-ok">${esc(LOGIN_OK)}</p>` : ""}
         <form id="login" class="form" autocomplete="on">
-          <label class="f full">Correo <input name="correo" type="email" required autocomplete="username" placeholder="nombre@entidad.gov.co"></label>
-          <label class="f full">Clave <input name="clave" type="password" minlength="4" required autocomplete="current-password" placeholder="Su clave"></label>
+          <label class="f full">Correo <input name="correo" type="email" required autocomplete="username" placeholder="nombre@salvia.gov.co"></label>
+          <label class="f full">Clave
+            <span class="clave-wrap"><input name="clave" type="password" minlength="4" required autocomplete="current-password" placeholder="Su clave">
+            <button type="button" class="ver-clave" id="ver-clave" aria-label="Mostrar la clave">Mostrar</button></span></label>
           ${LOGIN_MSG ? `<p class="login-msg full">${esc(LOGIN_MSG)}</p>` : ""}
           <div class="full"><button class="btn primary big" type="submit">Entrar</button></div>
         </form>
         <div class="login-sep"><span>o</span></div>
         <button class="btn login-consulta" id="login-consulta">Entrar solo a consultar resultados</button>
-        <p class="muted small login-nota">¿No tiene usuario? Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
+        <p class="muted small login-nota"><b>¿No tiene usuario?</b> Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
           Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
       </section>
     </div>
+    <p class="login-legal">Oficina de Desarrollos SALVIA</p>
   </div>`;
 }
 
 function bindLogin() {
+  const vc = $("#ver-clave");
+  if (vc) vc.onclick = () => {
+    const inp = vc.previousElementSibling, ver = inp.type === "password";
+    inp.type = ver ? "text" : "password";
+    vc.textContent = ver ? "Ocultar" : "Mostrar";
+    vc.setAttribute("aria-label", ver ? "Ocultar la clave" : "Mostrar la clave");
+  };
   const f = $("#login");
   if (f) f.onsubmit = async (e) => {
     e.preventDefault();
