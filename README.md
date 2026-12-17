@@ -6,7 +6,7 @@ Para abrirla: https://oficinadedesarrollosalvia.github.io/flujo-funcional-chatbo
 
 ## Qué se puede hacer
 
-**Entrar con usuario.** El administrador crea los usuarios. A cada persona le entrega una clave temporal y un enlace de acceso. Hay cuatro roles: Administrador, Coordinación, Tester y Consulta. Quien solo necesita ver resultados puede usar «Entrar solo a consultar resultados».
+**Entrar con usuario.** El administrador crea los usuarios. A cada persona le entrega una clave temporal y un enlace de acceso. Hay cuatro roles: Administrador, Coordinación, Tester y Consulta. Para entregar resultados, el administrador crea un usuario con rol Consulta: esa persona solo ve el reporte de las pruebas funcionales y puede descargarlo.
 
 **Ejecutar pruebas.** Se recorre el árbol nodo por nodo sobre el diagrama del flujo final. En cada paso se marca si el bot cumple y se adjunta el pantallazo. Todo queda en la bitácora con el nombre de quien lo hizo.
 

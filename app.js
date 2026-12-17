@@ -130,7 +130,9 @@ async function render() {
   Auth.touch();
   const mc = $("#mi-clave"); if (mc) mc.onclick = () => pedirCambioClave(false);
   const lo = $("#logout"); if (lo) lo.onclick = async () => { saveDraftFields(); if (RUN) await persist(); await Auth.logout(); RUN = null; DRAFT = null; render(); };
-  $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === VIEW));
+  const vistas = Auth.vistas();
+  if (!vistas.includes(VIEW)) VIEW = vistas[0];
+  $$(".tab").forEach(t => { t.classList.toggle("active", t.dataset.view === VIEW); t.hidden = !vistas.includes(t.dataset.view); });
   if (VIEW === "ejecutar") { try { ALL_RUNS = await DB.all(); } catch { ALL_RUNS = []; } }
   if (VIEW === "ejecutar") app.innerHTML = !Auth.can("ejecutar") ? viewSoloConsulta() : RUN ? (RUN.current === "FIN" ? viewFinish() : viewRun()) : viewSetup();
   if (VIEW === "trazabilidad") app.innerHTML = await viewTrazabilidad();
