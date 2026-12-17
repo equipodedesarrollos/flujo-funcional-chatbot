@@ -27,7 +27,7 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.add("hidden"), 2600);
 }
 function modal(html) { $("#modal-body").innerHTML = html; $("#modal").classList.remove("hidden"); }
-function closeModal() { $("#modal").classList.add("hidden"); }
+function closeModal() { if ($("#modal").dataset.bloqueado) return; $("#modal").classList.add("hidden"); }
 function showImage(src) { modal(`<img class="full" src="${src}" alt="Pantallazo">`); }
 /* Cuando la app se abre dentro de un visor embebido (iframe) no hay descargas ni diálogos del navegador: se usan diálogos propios */
 const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
@@ -128,6 +128,7 @@ async function render() {
   $("#userbox").innerHTML = userBox();
   if (!Auth.user) { app.innerHTML = viewLogin(); bindLogin(); return; }
   Auth.touch();
+  const mc = $("#mi-clave"); if (mc) mc.onclick = () => pedirCambioClave(false);
   const lo = $("#logout"); if (lo) lo.onclick = async () => { saveDraftFields(); if (RUN) await persist(); await Auth.logout(); RUN = null; DRAFT = null; render(); };
   $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === VIEW));
   if (VIEW === "ejecutar") { try { ALL_RUNS = await DB.all(); } catch { ALL_RUNS = []; } }
@@ -815,7 +816,11 @@ async function clearAll() {
 
 Auth.load();
 render();
+// un enlace de acceso abierto en una pestaña donde la app ya estaba abierta
+window.addEventListener("hashchange", async () => { if (location.hash.startsWith("#acceso=")) { await procesarEnlaceAcceso(); render(); } });
 (async () => {
+  await asegurarAdmin();
+  await procesarEnlaceAcceso();
   if (!localStorage.getItem(APP_RESET)) { await clearAll(); localStorage.setItem(APP_RESET, "1"); }
   // Carga las pruebas registradas que vienen con la app (evidencias), sin duplicarlas
   for (const r of (typeof SEED_RUNS !== "undefined" ? SEED_RUNS : [])) { if (!(await DB.get(r.id))) await DB.put(r); }
@@ -825,6 +830,11 @@ render();
 
 /* Al ingresar, retoma la última prueba en curso de esa persona */
 async function afterLogin() {
+  // quien entra con clave temporal debe cambiarla antes de seguir
+  if (Auth.user && Auth.user.correo) {
+    const u = await DB.users.get(Auth.user.correo);
+    if (u && u.debeCambiar) { await render(); return pedirCambioClave(true); }
+  }
   if (Auth.user && Auth.can("ejecutar") && !RUN) {
     const open = (await DB.all()).filter(r => r.status === "en curso" && esArbolActual(r) && r.usuario && r.usuario.correo === Auth.user.correo)
       .sort((a, b) => b.start.localeCompare(a.start))[0];
