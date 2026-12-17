@@ -535,3 +535,7 @@ table.traza td { font-size: 13.5px; }
 .cred dd code { font-size: 15px; background: var(--lila-3); padding: 2px 8px; border-radius: 6px; }
 .cred-link { display: block; word-break: break-all; font-size: 12px !important; }
 @media (max-width: 760px) { .nu-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* Encabezado: oficina arriba del título */
+.titulo .kicker { margin: 0 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a5a96; }
+@media (max-width: 760px) { .titulo .kicker { font-size: 10.5px; } .titulo h1 { line-height: 1.15; } }
