@@ -507,7 +507,7 @@ async function viewHistory() {
           <td class="h-acts">
             ${r.status === "en curso" && esArbolActual(r) && Auth.can("ejecutar") && (Auth.can("admin") || (r.usuario && r.usuario.correo === Auth.user.correo)) ? `<button class="btn small" data-resume="${r.id}">Reanudar</button>` : ""}
             <button class="btn small" data-detail="${r.id}">Ver</button>
-            ${Auth.can("exportar") ? `<button class="btn small" data-report="${r.id}">Informe</button>` : ""}
+            ${Auth.can("exportar") || Auth.can("verInforme") ? `<button class="btn small" data-report="${r.id}">Informe</button>` : ""}
             ${Auth.can("eliminar", r) ? `<button class="btn small danger icono" data-delete="${r.id}" title="Eliminar esta prueba" aria-label="Eliminar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>` : ""}
           </td></tr>`; }).join("")}
       </tbody>
@@ -815,7 +815,7 @@ async function report(id) {
   const r = await DB.get(id);
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Informe de prueba ${r.caseId || ""} – SALVIA</title>
   <style>
-    body{font-family:Arial,sans-serif;color:#23182a;margin:28px;font-size:13px}
+    body{font-family:"Nunito Sans","Segoe UI",Arial,sans-serif;color:#23182a;margin:28px;font-size:13px}
     header{display:flex;align-items:center;gap:18px;border-bottom:4px solid #c7a4d1;padding-bottom:10px;margin-bottom:16px}
     header img{height:64px} h1{color:#3e0b47;font-size:20px;margin:0} h2,h3{color:#3e0b47}
     table{width:100%;border-collapse:collapse} th{background:#3e0b47;color:#fff;text-align:left;padding:6px;font-size:12px}

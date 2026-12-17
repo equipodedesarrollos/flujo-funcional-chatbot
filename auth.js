@@ -7,7 +7,7 @@ const ROLES = {
   "Administrador": "Crea y administra usuarios; puede todo",
   "Coordinación": "Registra pruebas, importa, limpia y crea usuarios Tester y Consulta",
   "Tester": "Registra pruebas y evidencias",
-  "Consulta": "Solo ve el reporte de las pruebas funcionales y lo descarga",
+  "Consulta": "Solo ve el historial de las pruebas, su detalle y su informe",
 };
 
 /* Administrador inicial: existe en todos los navegadores. La clave se entrega aparte
@@ -68,9 +68,9 @@ const Auth = {
   },
 
   /* Permisos por rol */
-  // Pestañas que ve cada rol; Consulta solo ve el reporte de las pruebas funcionales
+  // Pestañas que ve cada rol; Consulta solo ve el historial, para seguir la gestión de las pruebas
   vistas() {
-    return this.user?.rol === "Consulta" ? ["validacion"] : ["ejecutar", "validacion", "historial", "cobertura", "seguimiento", "trazabilidad"];
+    return this.user?.rol === "Consulta" ? ["historial"] : ["ejecutar", "validacion", "historial", "cobertura", "seguimiento", "trazabilidad"];
   },
 
   can(accion, run) {
@@ -78,7 +78,7 @@ const Auth = {
     if (!rol) return false;
     if (rol === "Administrador") return true;
     if (rol === "Coordinación") return accion !== "usuariosAdmin";
-    if (rol === "Consulta") return false;
+    if (rol === "Consulta") return accion === "verInforme";
     // Tester
     if (accion === "eliminar") return !!(run && run.usuario && run.usuario.correo === this.user.correo);
     return ["ejecutar", "exportar", "estado"].includes(accion);
