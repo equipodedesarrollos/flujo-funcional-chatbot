@@ -13,11 +13,24 @@ const ROLES = {
 /* Administrador inicial: existe en todos los navegadores. La clave se entrega aparte
    y conviene cambiarla en el primer ingreso (botón «Clave»). */
 const ADMIN_INICIAL = {
-  correo: "admin@salvia.local", nombre: "Administrador SALVIA", rol: "Administrador",
+  correo: "desarrollo02@salvia.gov.co", nombre: "Administrador SALVIA", rol: "Administrador",
   sal: "d0f8788883cbe6653e8e3103",
   clave: "pbkdf2:a4ae01ce0cfec9858568f300915f260a0823f9d1589c601b3092066ab31cc751",
 };
+// Correo que usó el administrador antes del cambio a desarrollo02@salvia.gov.co
+const ADMIN_CORREO_ANTERIOR = "admin@salvia.local";
+
 async function asegurarAdmin() {
+  // Si en este navegador existe el administrador con el correo anterior, se pasa al nuevo
+  // conservando su clave, y la sesión abierta sigue activa con el correo nuevo.
+  try {
+    const viejo = await DB.users.get(ADMIN_CORREO_ANTERIOR);
+    if (viejo && !(await DB.users.get(ADMIN_INICIAL.correo))) {
+      await DB.users.put({ ...viejo, correo: ADMIN_INICIAL.correo });
+      await DB.users.del(ADMIN_CORREO_ANTERIOR);
+      if (Auth.user && Auth.user.correo === ADMIN_CORREO_ANTERIOR) { Auth.user.correo = ADMIN_INICIAL.correo; Auth.touch(); }
+    }
+  } catch (e) { console.warn("No se pudo actualizar el correo del administrador", e); }
   try { if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...ADMIN_INICIAL, creado: new Date().toISOString(), activo: true }); }
   catch (e) { console.warn("No se pudo crear el administrador inicial", e); }
 }
@@ -104,19 +117,23 @@ async function eventosDe(runId) {
 let LOGIN_MSG = "", LOGIN_OK = "";
 
 function viewLogin() {
-  // Pantalla dividida: a la izquierda la presentación de la plataforma, a la derecha el formulario
+  // Pantalla de ingreso a pantalla completa: presentación de la plataforma a la izquierda y formulario a la derecha
+  const arbol = typeof TREE_LABEL !== "undefined" ? TREE_LABEL : "";
   return `<div class="login-wrap">
     <div class="login-split">
       <aside class="login-marca">
-        <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
-        <h2>Pruebas funcionales del chatbot SALVIA</h2>
-        <p class="lm-txt">Aquí se ejecutan y documentan las pruebas del bot en WhatsApp y chat web, siguiendo el árbol de decisión vigente.</p>
+        <img src="isotipo-blanco.png" alt="" class="lm-isotipo" aria-hidden="true">
+        <div class="lm-top">
+          <p class="lm-kicker">Oficina de Desarrollos SALVIA</p>
+          <h2>Plataforma de gestión de pruebas Chatbot</h2>
+          <p class="lm-txt">Ejecución y seguimiento de las pruebas funcionales del chatbot SALVIA en WhatsApp y chat web.</p>
+        </div>
         <ol class="lm-pasos">
           <li><b>Ejecute</b><span>Recorra el árbol nodo por nodo mientras conversa con el bot.</span></li>
           <li><b>Evidencie</b><span>Marque si cumple y adjunte el pantallazo de cada paso.</span></li>
           <li><b>Haga seguimiento</b><span>Consulte métricas, hallazgos y la bitácora de cada persona.</span></li>
         </ol>
-        <p class="lm-ver">${esc(typeof TREE_LABEL !== "undefined" ? TREE_LABEL : "")}</p>
+        <div class="lm-pie"><span>Árbol vigente</span><b>${esc(arbol.replace(/^Árbol\s*/, ""))}</b></div>
       </aside>
       <section class="login" id="login-card">
         <img src="logo-salvia.png" alt="SALVIA" class="login-logo">
@@ -131,10 +148,11 @@ function viewLogin() {
         </form>
         <div class="login-sep"><span>o</span></div>
         <button class="btn login-consulta" id="login-consulta">Entrar solo a consultar resultados</button>
-        <p class="muted small login-nota">¿No tiene usuario? Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
+        <p class="muted small login-nota"><b>¿No tiene usuario?</b> Pídalo al administrador: le entregará una clave temporal y un enlace de acceso.
           Abra el enlace en el navegador donde va a trabajar y luego ingrese con su correo y esa clave.</p>
       </section>
     </div>
+    <p class="login-legal">Oficina de Desarrollos SALVIA · Uso interno del equipo de pruebas</p>
   </div>`;
 }
 
