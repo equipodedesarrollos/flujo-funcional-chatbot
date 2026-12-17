@@ -7,7 +7,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const fmtDate = (iso) => iso ? new Date(iso).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "short" }) : "";
-const CANALES = ["WhatsApp", "Chat web", "App móvil"];
+const CANALES = ["WhatsApp", "Chat web", "Página web", "App móvil"];
 const FLAG_LABELS = {
   modoSilencioso: "Modo silencioso", psicosocial: "Equipo psicosocial", sinDatos: "Sin autorización de datos",
   tercero: "Modo tercero", prioridad1: "Prioridad 1 (VS 72 h)", incumplio: "Incumplió medidas",
@@ -205,6 +205,18 @@ function viewSetup() {
         <label class="f">Canal
           <select name="canal">${CANALES.map(c => `<option ${c === last.canal ? "selected" : ""}>${c}</option>`).join("")}</select>
         </label>
+        <div class="full canal-web ${last.canal === "Página web" ? "" : "hidden"}" id="canal-web">
+          <p class="cw-tit">Prueba desde la página web</p>
+          <ol class="cw-pasos">
+            <li>Abra la página donde está publicado el chatbot.</li>
+            <li>Pulse el botón del chatbot para abrir la conversación.</li>
+            <li>Converse como lo haría una persona y registre aquí cada nodo, igual que en WhatsApp.</li>
+          </ol>
+          <div class="cw-url">
+            <label class="f">Dirección de la página <input name="url" type="url" value="${esc(last.url || "")}" placeholder="https://..."></label>
+            <a class="btn small" id="cw-abrir" target="_blank" rel="noopener" href="${esc(last.url || "#")}">Abrir la página</a>
+          </div>
+        </div>
         <label class="f">Versión del bot <input name="version" value="${esc(last.version || "")}" placeholder="p. ej. build 2026-11-25"></label>
         <label class="f">Ambiente
           <select name="ambiente">${["Pruebas (staging)", "Preproducción", "Producción"].map(a => `<option ${a === last.ambiente ? "selected" : ""}>${a}</option>`).join("")}</select>
@@ -281,7 +293,7 @@ function runBar(finished) {
   const pctRuta = plan.length ? Math.round(plan.filter(id => visited[id]).length / plan.length * 100) : null;
   const flags = Object.keys(RUN.flags).filter(f => f !== "prioridad1");
   return `<div class="runbar">
-    <div class="rb-case"><span>Caso</span><b>${c ? c.id : "Libre"}</b>${c ? `<button class="link" id="toggle-case">${RUN._showCase ? "ocultar" : "ver detalle"}</button>` : ""}</div>
+    <div class="rb-case"><span>Caso</span><b>${c ? c.id : "Libre"}</b>${c ? `<button class="link" id="toggle-case">${RUN._showCase ? "ocultar" : "ver detalle"}</button>` : ""}${RUN.url ? `<a class="link rb-web" href="${esc(RUN.url)}" target="_blank" rel="noopener">abrir la página</a>` : ""}</div>
     <div class="rb-route">
       <div class="rb-head"><span>${finished ? "Recorrido terminado" : `Paso ${RUN.steps.length + 1} · ${esc(stageName(RUN.current) || "")}`}</span>
         ${pctRuta !== null ? `<b>${pctRuta}% de la ruta del caso</b>` : `<b>Recorrido libre</b>`}
@@ -600,11 +612,19 @@ function bindView() {
       const first = c && c.ruta.split(/[ >/]+/).find(t => NODES[t]);
       if (first) setup.start.value = first;
     };
+    // con el canal «Página web» se muestran los pasos y la dirección de la página
+    const last = () => { try { return JSON.parse(localStorage.getItem("salvia-tester") || "{}"); } catch { return {}; } };
+    const cw = $("#canal-web");
+    setup.canal.onchange = () => cw.classList.toggle("hidden", setup.canal.value !== "Página web");
+    setup.url.oninput = () => { const ok = /^https?:\/\//i.test(setup.url.value.trim()); $("#cw-abrir").href = ok ? setup.url.value.trim() : "#"; };
+    $("#cw-abrir").onclick = (e) => { if ($("#cw-abrir").getAttribute("href") === "#") { e.preventDefault(); toast("Primero escriba la dirección de la página."); } };
     setup.onsubmit = (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(setup));
-      localStorage.setItem("salvia-tester", JSON.stringify({ tester: f.tester, canal: f.canal, version: f.version, ambiente: f.ambiente }));
-      startRun({ caseId: f.caseId, tester: f.tester, canal: f.canal, version: f.version, ambiente: f.ambiente, hora: f.hora, start: f.start });
+      const url = f.canal === "Página web" ? (f.url || "").trim() : "";
+      if (f.canal === "Página web" && !/^https?:\/\//i.test(url)) { toast("Escriba la dirección de la página donde está el chatbot."); setup.url.focus(); return; }
+      localStorage.setItem("salvia-tester", JSON.stringify({ tester: f.tester, canal: f.canal, version: f.version, ambiente: f.ambiente, url: url || (last().url || "") }));
+      startRun({ caseId: f.caseId, tester: f.tester, canal: f.canal, url, version: f.version, ambiente: f.ambiente, hora: f.hora, start: f.start });
     };
   }
 
