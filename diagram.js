@@ -1,48 +1,60 @@
 /* Diagrama de flujo del árbol (SVG) con el estado de la prueba en curso. */
 
-const BAND_Y = { 1: [20, 290], 2: [290, 420], 3: [420, 700], 4: [700, 1190], 5: [1190, 1260], 6: [1260, 1410], 7: [1410, 1560], 8: [1560, 1700], 9: [1700, 1780] };
-const COL = { A: 72, B: 212, C: 350, D: 488, E: 632 };
+// Misma organización del flujo final (PDF del 15-12-2026): ruta crítica a la izquierda,
+// reporte ordinario a la derecha y las cuatro ramas de perfil en columnas.
+const COL = { A: 90, B: 250, C: 410, D: 545, E: 680, F: 815 };
 const BOX = { w: 122, h: 40 };
 const POS = {
-  N0: ["C", 55], N1: ["C", 120], N1a: ["D", 120], N1b: ["E", 120], N1c: ["E", 185], N1d: ["E", 250],
-  E1: ["A", 125], E2: ["A", 195], H1: ["A", 265],
-  AR1: ["A", 400], AR2: ["A", 465], AR3: ["A", 530],
-  X1: ["A", 650],
-  N2: ["C", 340], R0: ["E", 335], R0a: ["E", 392],
-  N3: ["C", 455], T1: ["B", 535], N3a: ["C", 535], M1: ["D", 535], F1: ["E", 475], HM1: ["E", 537], I1: ["E", 600], I1a: ["E", 665],
-  N4: ["C", 735], N5: ["C", 800], N5a: ["D", 800], R1: ["D", 870], N6: ["C", 870], N6a: ["C", 940], N7: ["C", 1010], N8: ["C", 1080], N8a: ["C", 1150],
-  P1: ["C", 1225],
-  N9: ["C", 1300], N9a: ["D", 1300], N10: ["C", 1370], R2: ["D", 1370],
-  H2: ["C", 1445], H3: ["D", 1445], HD: ["C", 1515], HG: ["D", 1515],
-  N11: ["C", 1595], N11a: ["C", 1665],
-  S1: ["C", 1740], FIN: ["E", 1740],
+  Na: ["D", 50], N1: ["D", 115],
+  // ruta crítica
+  E0: ["A", 215], E0a: ["A", 280], E1: ["A", 345], RC1: ["A", 410],
+  RC1t: ["A", 480], RC2: ["A", 550], HD: ["A", 625],
+  RC4: ["B", 480], RC4a: ["B", 550], RC4b: ["B", 615], RC5: ["B", 680],
+  HG: ["B", 800], N11: ["A", 800], N11a: ["A", 865], FINb: ["A", 930], X1: ["B", 930],
+  // reporte ordinario
+  N2: ["D", 215], FINa: ["F", 215], N3: ["D", 285], N3a: ["D", 355],
+  V01: ["C", 435], V02: ["C", 495], V02a: ["C", 555], V03: ["C", 615], V04: ["C", 675], V05: ["C", 735],
+  T01: ["D", 435], T02: ["D", 495], T03: ["D", 555], T04: ["D", 615], T05: ["D", 675],
+  T06: ["D", 735], T07: ["D", 795], T08: ["D", 855], T08a: ["D", 915], T09: ["D", 975],
+  F01: ["E", 435], F02: ["E", 495], F02a: ["E", 555], F03: ["E", 615], F04: ["E", 675],
+  F05: ["E", 735], F06: ["E", 795], F07: ["E", 855],
+  M01: ["F", 435], M02: ["F", 495], M02a: ["F", 555], M03: ["F", 615], M04: ["F", 675], M05: ["F", 735],
+  N0: ["D", 1055], FIN: ["F", 1055],
 };
 const SHORT = {
-  N0: "Bienvenida", N1: "Seguridad", N1a: "Modo silencioso", E1: "Alerta inminente", E2: "Ubicación", H1: "Agente prioridad 1",
-  AR1: "Consentimiento", AR2: "Datos desaparecida", AR3: "Llamada tripartita", X1: "Burla o acoso",
-  N2: "Autorización", R0: "Registro orientación", R0a: "Info. solicitada", N3: "Quién escribe", N3a: "Nombre y documento",
-  T1: "Tercero", M1: "Menor de edad", F1: "Familiar feminicidio", HM1: "Hombres", I1: "Institucional",
-  N4: "Municipio", N5: "Tipo de violencia", N5a: "Sexual < 72 h", R1: "Salud urgente", N6: "Quién agrede",
-  N6a: "Fuerza pública", N7: "Convivencia", N8: "Recurrencia", N8a: "Denuncias previas", P1: "Pretamizaje A1–A7",
-  N9: "Enfoque diferencial", N9a: "Jurisdicción", N10: "Qué necesita", R2: "Rutas", H2: "Profesional", H3: "Contacto agendado",
-  N11: "Cierre", S1: "Seguimiento", FIN: "Fin",
-  N1b: "Datos por escrito", N1c: "Registro preliminar", N1d: "¿En peligro? sí/no", I1a: "Datos funcionario",
-  HD: "¿Agente disponible?", HG: "Caso en cola", N11a: "¿Algo más?",
+  Na: "Bienvenida", N1: "Ayuda urgente", E0: "Datos en riesgo", E0a: "Documento", E1: "Ubicación",
+  RC1: "¿Recibir llamada?", RC1t: "Número seguro", RC2: "Recontacto", RC4: "Atención segura",
+  RC4a: "Número seguro", RC4b: "Hora de llamada", RC5: "Cierre sin continuar", HD: "¿Agente disponible?",
+  HG: "Sin agente: en cola", N11: "Cierre del trámite", N11a: "¿Algo más?", FINb: "Despedida", X1: "Moderación",
+  N2: "Autorización datos", FINa: "Fin sin autorización", N3: "Tipo de reporte", N3a: "Ajustes razonables",
+  V01: "Nombres", V02: "Apellidos", V02a: "Documento", V03: "Número seguro", V04: "Hora de contacto", V05: "Hechos",
+  T01: "¿Anónimo o propio?", T02: "Nombre reportante", T03: "Apellido reportante", T04: "Documento",
+  T05: "¿La víctima sabe?", T06: "Nombres víctima", T07: "Apellidos víctima", T08: "Teléfono víctima",
+  T08a: "Hora de contacto", T09: "Hechos",
+  F01: "Nombre reportante", F02: "Apellido reportante", F02a: "Documento", F03: "Parentesco o vínculo",
+  F04: "Teléfono", F05: "Hora de contacto", F06: "Nombres víctima", F07: "Apellidos víctima",
+  M01: "Nombre", M02: "Apellido", M02a: "Documento", M03: "Teléfono", M04: "Hora de contacto", M05: "Hechos",
+  N0: "Confirmación", FIN: "Fin",
 };
-const W = 720, H = 1795;
+const W = 900, H = 1125;
 
 const EDGES = (() => {
   const set = new Set(), out = [];
   const add = (a, b, kind) => { const k = a + ">" + b; if (!set.has(k) && POS[a] && POS[b]) { set.add(k); out.push({ a, b, kind }); } };
   for (const [id, n] of Object.entries(NODES)) (n.opts || []).forEach(o => o.to && add(id, o.to));
-  [["E1", "E2"], ["E1", "AR1"], ["N5", "N5a"], ["N5", "N6"], ["N7", "N8"], ["N8a", "P1"], ["P1", "H1"], ["P1", "H2"], ["P1", "N9"], ["N9", "N9a"], ["N9", "N10"]]
-    .forEach(([a, b]) => add(a, b));
+  // N3a abre la rama del perfil elegido en N3
+  ["T01", "F01", "M01"].forEach(b => add("N3a", b));
   return out;
 })();
+
+// Conexiones que cruzarían otros nodos: se muestran como etiqueta «→ destino»
+const STUB = new Set(["RC4>HD", "F07>N0", "X1>N1", "X1>E0", "FINb>FIN", "RC5>FIN", "FINa>FIN"]);
+const esCiclo = (a, b) => a === "N11a" && b === "N1";
 
 function xy(id) { const [c, y] = POS[id]; return { x: COL[c], y }; }
 
 function isLong(a, b) {
+  if (STUB.has(a + ">" + b)) return true;
   const p = xy(a), q = xy(b);
   if (q.y > p.y) return q.y - p.y > 230 || (Math.abs(p.x - q.x) > 300 && q.y - p.y > 120);
   return p.y - q.y > 90;
@@ -50,7 +62,8 @@ function isLong(a, b) {
 
 function edgePath(a, b) {
   const p = xy(a), q = xy(b), hw = BOX.w / 2, hh = BOX.h / 2;
-  if (a === "S1" && b === "E1") return `M ${p.x - hw} ${p.y} H 10 V ${q.y} H ${q.x - hw - 2}`;
+  if (esCiclo(a, b)) return `M ${p.x - hw} ${p.y} H 14 V ${q.y - 10} H ${q.x - hw - 2}`;
+  if (a === "N1" && b === "E0") return `M ${p.x - hw} ${p.y + 10} H ${q.x} V ${q.y - hh - 2}`;
   if (Math.abs(p.y - q.y) < 30) {
     const s = q.x > p.x ? 1 : -1;
     return `M ${p.x + s * hw} ${p.y} L ${q.x - s * (hw + 2)} ${q.y}`;
@@ -89,24 +102,23 @@ function flowSVG(opts = {}) {
     <marker id="ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e9e62"/></marker>
     <marker id="ar-cy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e0a800"/></marker>
   </defs>`;
-  STAGES.forEach((st, i) => {
-    const [y0, y1] = BAND_Y[st.n];
-    s += `<rect x="146" y="${y0}" width="${W - 150}" height="${y1 - y0}" fill="${i % 2 ? "#fbf8fc" : "#f4eef7"}"/>
-      <text x="154" y="${y0 + 16}" class="band">${st.n}. ${st.label.toUpperCase()}</text>`;
-  });
-  s += `<rect x="4" y="20" width="136" height="${H - 35}" rx="14" fill="#fdf0ef" stroke="#f3c9c5"/>
-    <text x="72" y="44" text-anchor="middle" class="lane">RUTA CRÍTICA</text>
-    <text x="72" y="95" text-anchor="middle" class="sub">Alerta inminente</text>
-    <text x="72" y="370" text-anchor="middle" class="sub">Alerta Rosa</text>
-    <text x="72" y="620" text-anchor="middle" class="sub">Burla o acoso</text>
-    <text x="72" y="720" text-anchor="middle" class="sub">Reglas globales</text>
-    ${GLOBAL_RULES.map((r, i) => `<text x="72" y="${742 + i * 18}" text-anchor="middle" class="rulep">${r.label.replace(" (con riesgo)", "").replace(" (sin riesgo)", "")} → ${r.to}</text>`).join("")}`;
+  s += `<rect x="4" y="160" width="330" height="${H - 175}" rx="14" class="panel crit"/>
+    <text x="112" y="182" class="lane">RUTA CRÍTICA</text>
+    <text x="112" y="196" class="sub">necesita ayuda urgente</text>
+    <text x="300" y="119" text-anchor="middle" class="elbl">Sí / No lo sé</text>
+    <text x="553" y="168" class="elbl">No</text>
+    <rect x="342" y="160" width="${W - 346}" height="${H - 175}" rx="14" class="panel ord"/>
+    <text x="354" y="182" class="lane ord">REPORTE ORDINARIO</text>
+    ${[["C", "1 Víctima"], ["D", "2 Tercero"], ["E", "3 Familiar"], ["F", "4 Hombre"]].map(([c, t]) => `<text x="${COL[c] - BOX.w / 2 + 2}" y="410" class="sub ord">${t}</text>`).join("")}
+    <text x="${COL.B}" y="897" text-anchor="middle" class="sub">Moderación (regla global)</text>
+    <text x="169" y="1000" text-anchor="middle" class="sub">Reglas globales</text>
+    ${GLOBAL_RULES.map((r, i) => `<text x="169" y="${1020 + i * 18}" text-anchor="middle" class="rulep">${esc(r.label)} → ${r.to}</text>`).join("")}`;
 
   // Conexiones largas: se muestran como etiqueta "→ destino" junto al nodo; si ya se recorrieron, se dibujan completas en verde.
   const stubs = {};
   let top = "";
   EDGES.forEach(e => {
-    const k = e.a + ">" + e.b, isTrav = trav.has(k), isOut = e.a === opts.current, cyc = e.a === "S1" && e.b === "E1";
+    const k = e.a + ">" + e.b, isTrav = trav.has(k), isOut = e.a === opts.current, cyc = esCiclo(e.a, e.b);
     const cls = isTrav ? "e ok" : isOut ? "e on" : cyc ? "e cy" : "e";
     const mk = isTrav ? "ar-ok" : isOut ? "ar-on" : cyc ? "ar-cy" : "ar";
     const path = `<path d="${edgePath(e.a, e.b)}" class="${cls}${e.kind ? " dash" : ""}" marker-end="url(#${mk})"/>`;
@@ -122,7 +134,7 @@ function flowSVG(opts = {}) {
       s += `<g class="stub ${t.on ? "on" : ""} ${t.ok ? "ok" : ""}"><rect x="${lx}" y="${p.y + BOX.h / 2 + 3}" width="36" height="15" rx="7"/><text x="${lx + 18}" y="${p.y + BOX.h / 2 + 14}" text-anchor="middle">→${t.b}</text></g>`;
     });
   });
-  s += `<text x="16" y="${xy("S1").y - 8}" class="cyl">↺ si el riesgo aumenta, vuelve a E1</text>`;
+  s += `<text x="20" y="${xy("N1").y - 7}" class="cyl">↺ «Sí, otro reporte» (N11a) vuelve a N1</text>`.replace(`y="${xy("N1").y - 7}"`, `y="${xy("N1").y - 17}"`);
 
   Object.keys(POS).forEach(id => {
     const { x, y } = xy(id), n = NODES[id];
@@ -134,7 +146,6 @@ function flowSVG(opts = {}) {
       <rect class="strip" width="5" height="${BOX.h}" rx="2"/>
       <text x="13" y="16" class="id">${id}</text>
       <text x="13" y="31" class="nm">${SHORT[id]}</text>
-      ${n && n.v06 ? `<g class="v06"><rect x="44" y="-6" width="42" height="12" rx="6"/><text x="65" y="3" text-anchor="middle">NUEVO v0.6</text></g>` : ""}
       ${badges(id, opts)}
     </g>`;
   });
