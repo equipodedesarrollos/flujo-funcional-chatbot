@@ -144,6 +144,7 @@ async function render() {
   if (VIEW === "validacion") bindValidacion();
   if (VIEW === "trazabilidad") bindTrazabilidad();
   if (VIEW === "seguimiento") bindSeguimiento();
+  const chipCur = $(".rb-chips .cur"); if (chipCur) { const box = chipCur.parentElement; box.scrollLeft = chipCur.offsetLeft - box.clientWidth / 2; }
   if (VIEW === "ejecutar") { scrollTimeline(); if (RUN) scrollFlowTo(RUN.current === "FIN" ? (RUN.steps.at(-1)?.nodeId || "Na") : RUN.current); }
 }
 
@@ -267,6 +268,29 @@ function statusBar() {
   <div id="case-detail" class="${RUN._showCase ? "" : "hidden"}">${caseBox(c)}</div>`;
 }
 
+/* Barra fija de la prueba en curso: caso, ruta esperada con avance, conteos y acciones */
+function runBar(finished) {
+  const st = runStats(RUN), c = findCase(RUN.caseId);
+  const plan = caseRouteList(c);
+  const visited = {};
+  RUN.steps.forEach(s => visited[s.nodeId] = visited[s.nodeId] === "ko" || s.verdict === "No cumple" ? "ko" : "ok");
+  const chips = plan.length ? plan : [...new Set([...RUN.steps.map(s => s.nodeId), ...(finished ? [] : [RUN.current])])];
+  const pctRuta = plan.length ? Math.round(plan.filter(id => visited[id]).length / plan.length * 100) : null;
+  const flags = Object.keys(RUN.flags).filter(f => f !== "prioridad1");
+  return `<div class="runbar">
+    <div class="rb-case"><span>Caso</span><b>${c ? c.id : "Libre"}</b>${c ? `<button class="link" id="toggle-case">${RUN._showCase ? "ocultar" : "ver detalle"}</button>` : ""}</div>
+    <div class="rb-route">
+      <div class="rb-head"><span>${finished ? "Recorrido terminado" : `Paso ${RUN.steps.length + 1} · ${esc(stageName(RUN.current) || "")}`}</span>
+        ${pctRuta !== null ? `<b>${pctRuta}% de la ruta del caso</b>` : `<b>Recorrido libre</b>`}
+        ${flags.map(f => `<span class="flag">${FLAG_LABELS[f] || f}</span>`).join("")}</div>
+      <div class="rb-chips">${chips.map((id, i) => `${i ? "<i>›</i>" : ""}<span class="pc ${!finished && id === RUN.current ? "cur" : visited[id] || ""}">${id}</span>`).join("")}</div>
+    </div>
+    <div class="rb-k" title="Pasos que cumplen, que no cumplen y pantallazos"><span class="ok">${st.ok} ✓</span><span class="ko">${st.ko} ✗</span><span>${st.shots} 📎</span></div>
+    <button class="btn small rb-new" id="new-run">+ Nueva</button>
+  </div>
+  <div id="case-detail" class="${RUN._showCase ? "" : "hidden"}">${caseBox(c)}</div>`;
+}
+
 /* --- recorrido */
 function viewRun() {
   const node = NODES[RUN.current];
@@ -289,20 +313,19 @@ function viewRun() {
   } else {
     answerHtml = `<div class="opts">${node.opts.map(o => {
       const sel = d.selected.includes(o.label);
-      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}">${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
+      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}"><kbd class="okey">${node.opts.indexOf(o) + 1}</kbd>${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
     }).join("")}</div>
     ${node.multi ? `<p class="muted small">Puede elegir varias · ${esc(node.rutaTexto)}</p>` : ""}`;
   }
   const realOpts = ["", ...NODE_ORDER, "FIN"].map(id => `<option value="${id}" ${d.realNode === id ? "selected" : ""}>${id ? esc(nodeLabel(id)) : "— Igual al esperado —"}</option>`).join("");
 
   return `
-  ${cycleBar(RUN.current, RUN.steps)}
-  ${statusBar()}
+  ${runBar(false)}
   <div class="run-grid">
     <section class="card step">
       <div class="node-head">
         <span class="node-id">${RUN.current}</span>
-        <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · paso ${RUN.steps.length + 1}</div></div>
+        <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · ${esc(stageName(RUN.current))}</div></div>
       </div>
       <div class="bubble"><span class="bubble-lbl">El bot debe decir</span>${esc(node.msg)}</div>
       <details class="meta-d"><summary>Regla y dato a verificar</summary>
@@ -344,13 +367,14 @@ function viewRun() {
       </div>
 
       <div class="stepblock">
-        <details class="node-hist" open><summary>Pruebas y comentarios de ${RUN.current} en el flujo</summary>${nodeHistory(RUN.current)}</details>
+        <details class="node-hist"><summary>Pruebas y comentarios de ${RUN.current} en el flujo</summary>${nodeHistory(RUN.current)}</details>
       </div>
 
-      <div class="actions">
+      <div class="actions sticky-actions">
         <button class="btn ghost" id="btn-undo" ${RUN.steps.length ? "" : "disabled"}>↶ Deshacer</button>
         <button class="btn ghost danger" id="btn-end">Terminar aquí</button>
         <span class="spacer"></span>
+        <span class="kbd-hint" title="Atajos de teclado"><kbd>1</kbd>–<kbd>9</kbd> respuesta · <kbd>C</kbd> cumple · <kbd>N</kbd> no cumple · <kbd>Enter</kbd> guardar</span>
         <button class="btn primary big" id="btn-next">Guardar y continuar →</button>
       </div>
     </section>
@@ -404,8 +428,7 @@ function viewFinish() {
   if (!RUN.result) RUN.result = auto;
   const c = findCase(RUN.caseId);
   return `
-  ${cycleBar("FIN", RUN.steps)}
-  ${statusBar()}
+  ${runBar(true)}
   <div class="run-grid">
     <section class="card step stack">
       <div class="done-head ${auto}"><div class="big-ico">${auto === "Pasa" ? "✓" : "✗"}</div>
@@ -494,7 +517,7 @@ async function viewCoverage() {
   return `
   <div class="stack">
     <section class="card">
-      <h2>Cobertura del ${TREE_LABEL}</h2>
+      <h2>Pruebas a desarrollar</h2>
       ${anteriores ? `<p class="muted">${anteriores} prueba${anteriores === 1 ? "" : "s"} del árbol anterior (v0.6) se conservan en el Historial y no cuentan aquí: los nodos cambiaron.</p>` : ""}
       <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
         <div class="kpi"><b>${covered}/${NODE_ORDER.length}</b><span>Nodos recorridos</span></div>
@@ -722,7 +745,7 @@ function bindView() {
     RUN = null; DRAFT = null; VIEW = "ejecutar"; render();
     toast("La prueba anterior quedó guardada «en curso» en el Historial");
   };
-  const tc = $("#toggle-case"); if (tc) tc.onclick = () => { RUN._showCase = !RUN._showCase; $("#case-detail").classList.toggle("hidden"); };
+  const tc = $("#toggle-case"); if (tc) tc.onclick = () => { RUN._showCase = !RUN._showCase; $("#case-detail").classList.toggle("hidden"); tc.textContent = RUN._showCase ? "ocultar" : "ver detalle"; };
 }
 
 /* ------------------------------------------------------------------ detalle, informe, CSV */
@@ -806,6 +829,18 @@ $$(".tab").forEach(t => t.onclick = () => { saveDraftFields(); if (RUN) persist(
 $(".modal-close").onclick = closeModal;
 $("#modal").onclick = (e) => { if (e.target.id === "modal") closeModal(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+/* Atajos al ejecutar una prueba: 1–9 elige la respuesta, C/N marca el resultado y Enter guarda */
+document.addEventListener("keydown", (e) => {
+  if (VIEW !== "ejecutar" || !RUN || RUN.current === "FIN" || !$("#btn-next")) return;
+  if (!$("#modal").classList.contains("hidden") || e.altKey || e.metaKey) return;
+  const enCampo = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+  if (e.key === "Enter" && (!enCampo || e.ctrlKey)) { e.preventDefault(); $("#btn-next").click(); return; }
+  if (enCampo || e.ctrlKey) return;
+  if (/^[1-9]$/.test(e.key)) { const b = $$("[data-opt]")[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } }
+  else if (e.key.toLowerCase() === "c") { e.preventDefault(); $("[data-v='Cumple']")?.click(); }
+  else if (e.key.toLowerCase() === "n") { e.preventDefault(); $("[data-v='No cumple']")?.click(); }
+});
 
 /* Limpieza única al instalar esta versión: deja el sistema vacío para diligenciar de nuevo */
 const APP_RESET = "salvia-reset-2026-11-25b";
