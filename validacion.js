@@ -1,6 +1,7 @@
 /* Pestaña «Validación del bot»: estado general, criterios de salida, evidencias, defectos,
-   comparación con el v0.6, hallazgos, justificación y recomendaciones.
-   Las cifras de pruebas se calculan en vivo con lo registrado en la app. */
+   cambios frente al árbol anterior, hallazgos y recomendaciones.
+   Las cifras de pruebas se calculan en vivo con lo registrado en la app; la cobertura
+   y los criterios solo cuentan las pruebas hechas con el árbol vigente. */
 
 const HZ_KEY = "salvia-hz-estado", DEF_KEY = "salvia-def-estado";
 const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
@@ -12,7 +13,10 @@ function hzList() {
   return VAL.hallazgos.map(h => ({ ...h, estado: m[h.id] || h.estado }));
 }
 
-function valStats(runs) {
+const DEF_CERRADOS = ["Cerrado", "No aplica"];
+
+function valStats(todas) {
+  const runs = todas.filter(esArbolActual);
   const steps = runs.flatMap(r => r.steps.map((s, i) => ({ ...s, run: r, n: i + 1 })));
   const nodes = new Set(steps.map(s => s.nodeId));
   const byCase = {};
@@ -22,11 +26,11 @@ function valStats(runs) {
   const ejec = Object.keys(byCase).length, pasa = Object.values(byCase).filter(v => v === "Pasa").length;
   const autoDef = steps.filter(s => s.verdict === "No cumple");
   const defMap = loadMap(DEF_KEY);
-  const defAbiertos = VAL.defectos.filter(d => (defMap[d.id] || d.estado) !== "Cerrado").length;
+  const defAbiertos = VAL.defectos.filter(d => !DEF_CERRADOS.includes(defMap[d.id] || d.estado)).length;
   const hz = hzList();
   const hzAbiertosCA = hz.filter(h => ["Crítica", "Alta"].includes(h.sev) && h.estado === "Abierto").length;
   return {
-    pruebas: runs.length, pasos: steps.length, ok: steps.filter(s => s.verdict === "Cumple").length, ko: autoDef.length,
+    pruebas: runs.length, anteriores: todas.length - runs.length, pasos: steps.length, ok: steps.filter(s => s.verdict === "Cumple").length, ko: autoDef.length,
     nodos: nodes.size, totalNodos: Object.keys(NODES).length, ejec, pasa, critPasa, crit: crit.length,
     defAbiertos, hzAbiertosCA, hzResueltos: hz.filter(h => h.estado === "Resuelto").length, autoDef,
   };
@@ -54,15 +58,15 @@ function valSections(runs, mode) {
   const shown = VAL_FILTER === "Todos" || !enApp ? hz : hz.filter(h => VAL_FILTER === "Abiertos" ? !["Resuelto", "Aceptado"].includes(h.estado) : h.estado === VAL_FILTER);
   const selEstado = (id, cur, opts, attr) => app
     ? `<select class="vsel" ${attr}="${id}">${opts.map(o => `<option ${o === cur ? "selected" : ""}>${o}</option>`).join("")}</select>`
-    : `<span class="pill ${cur === "Resuelto" || cur === "Cerrado" ? "Pasa" : cur === "Parcial" ? "curso" : "Falla"}">${cur}</span>`;
+    : `<span class="pill ${["Resuelto", "Cerrado", "No aplica"].includes(cur) ? "Pasa" : ["Parcial", "Para re-probar"].includes(cur) ? "curso" : "Falla"}">${cur}</span>`;
 
   const evid = runs.length ? runs.sort((a, b) => a.start.localeCompare(b.start)).map(r => {
     const c = findCase(r.caseId);
     const rows = r.steps.map((s, i) => ({ ...s, n: i + 1 }));
     if (r.draft && r.status === "en curso") rows.push({ ...r.draft, n: r.steps.length + 1, borrador: true });
     return `<div class="vrun">
-      <div class="vrun-head"><b>${r.caseId || "Recorrido libre"}</b>${c ? ` · ${esc(c.pasos)}` : ""}
-        <span class="muted small">${esc(r.canal)} · ${esc(r.tester || "")} · ${fmtDate(r.start)} · ${r.status === "en curso" ? "en curso" : "resultado: " + esc(r.result || "")}</span></div>
+      <div class="vrun-head"><span class="ver ${esArbolActual(r) ? "actual" : "anterior"}">${esc(r.treeVersion || "")}</span> <b>${r.caseId || "Recorrido libre"}</b>${c ? ` · ${esc(c.pasos)}` : ""}
+        <span class="muted small">${esc(r.canal)} · ${esc(r.usuario ? r.usuario.nombre : r.tester || "")} · ${fmtDate(r.start)} · ${r.status === "en curso" ? "en curso" : "resultado: " + esc(r.result || "")}</span></div>
       <table><thead><tr><th>Paso</th><th>Nodo</th><th>Respuesta</th><th>Resultado</th><th>Observación</th><th>Evidencia</th></tr></thead><tbody>
       ${rows.map(s => `<tr><td>${s.n}</td><td><b>${s.nodeId}</b><br><span class="muted small">${esc(nodeName(s.nodeId, r.treeVersion))}</span></td>
         <td>${esc(answerText(s))}</td>
@@ -72,7 +76,7 @@ function valSections(runs, mode) {
       </tbody></table></div>`;
   }).join("") : `<p class="muted">Aún no hay pruebas registradas.</p>`;
 
-  const defRows = VAL.defectos.map(d => `<tr><td><b>${d.id}</b></td><td>${d.caso}</td><td>${d.nodo}</td><td><span class="peso ${d.sev === "Alta" || d.sev === "Crítica" ? "Crítica" : "Moderada"}">${d.sev}</span></td><td>${esc(d.desc)}<br><span class="muted small">${esc(d.evid)}</span></td><td>${selEstado(d.id, defMap[d.id] || d.estado, ["Abierto", "En corrección", "Para re-probar", "Cerrado"], "data-def")}</td></tr>`).join("")
+  const defRows = VAL.defectos.map(d => `<tr><td><b>${d.id}</b>${d.arbol ? `<br><span class="ver anterior">${d.arbol}</span>` : ""}</td><td>${d.caso}</td><td>${d.nodo}</td><td><span class="peso ${d.sev === "Alta" || d.sev === "Crítica" ? "Crítica" : "Moderada"}">${d.sev}</span></td><td>${esc(d.desc)}<br><span class="muted small">${esc(d.evid)}${d.nota ? ` · ${esc(d.nota)}` : ""}</span></td><td>${selEstado(d.id, defMap[d.id] || d.estado, ["Abierto", "En corrección", "Para re-probar", "Cerrado", "No aplica"], "data-def")}</td></tr>`).join("")
     + st.autoDef.map(s => `<tr><td><b>Paso ${s.n}</b></td><td>${s.run.caseId || "libre"}</td><td>${s.nodeId}</td><td>—</td><td>${esc(s.note || "Marcado «No cumple» en la prueba")}${s.realNode ? `<br><span class="muted small">Debía ir a ${s.expected} y fue a ${s.realNode}</span>` : ""}</td><td><span class="pill Falla">Registrado en prueba</span></td></tr>`).join("");
 
   const sec = (id, title, body, lead = "") => `<section class="card vsec" id="v-${id}"><h2>${title}</h2>${lead ? `<p class="vlead">${lead}</p>` : ""}${body}</section>`;
@@ -86,7 +90,7 @@ function valSections(runs, mode) {
       </div>
       <div class="kpis vk">
         <div class="kpi"><b>${VAL.recorridos.filter(r => r.ok).length}/${VAL.recorridos.length}</b><span>recorridos del proceso OK</span></div>
-        <div class="kpi"><b>${st.pruebas}</b><span>pruebas en el bot real</span></div>
+        <div class="kpi"><b>${st.pruebas}</b><span>pruebas con el ${TREE_VERSION}${st.anteriores ? ` (+${st.anteriores} del v0.6)` : ""}</span></div>
         <div class="kpi"><b>${st.ok} / ${st.ko}</b><span>pasos cumple / no cumple</span></div>
         <div class="kpi"><b>${st.nodos}/${st.totalNodos}</b><span>nodos probados</span></div>
         <div class="kpi"><b>${st.ejec}/${CASES.length}</b><span>casos cerrados</span></div>
@@ -94,40 +98,42 @@ function valSections(runs, mode) {
         <div class="kpi"><b>${st.hzAbiertosCA}</b><span>hallazgos crít./altos abiertos</span></div>
       </div>
       <h3 style="margin-top:6px">Pruebas por canal</h3>
-      <table><thead><tr><th>Canal</th><th>Pruebas</th><th>Pasos</th><th>Cumple</th><th>No cumple</th><th>Nodos probados</th><th>Casos</th></tr></thead><tbody>
-      ${[...new Set(runs.map(r => r.canal))].sort().map(cn => { const rs = runs.filter(r => r.canal === cn); const ss = rs.flatMap(r => r.steps);
-        return `<tr><td><b>${esc(cn)}</b></td><td>${rs.length}</td><td>${ss.length}</td><td>${ss.filter(x => x.verdict === "Cumple").length}</td><td>${ss.filter(x => x.verdict === "No cumple").length}</td><td>${new Set(ss.map(x => x.nodeId)).size} de ${Object.keys(NODES).length}</td><td>${[...new Set(rs.map(r => r.caseId).filter(Boolean))].join(", ")}</td></tr>`; }).join("")}
+      <table><thead><tr><th>Canal</th><th>Árbol</th><th>Pruebas</th><th>Pasos</th><th>Cumple</th><th>No cumple</th><th>Nodos probados</th><th>Casos</th></tr></thead><tbody>
+      ${[...new Set(runs.map(r => r.canal + "|" + (esArbolActual(r) ? TREE_VERSION : "v0.6")))].sort((a, b) => b.split("|")[1].localeCompare(a.split("|")[1]) || a.localeCompare(b)).map(k => {
+        const [cn, ver] = k.split("|"), actual = ver === TREE_VERSION;
+        const rs = runs.filter(r => r.canal === cn && esArbolActual(r) === actual); const ss = rs.flatMap(r => r.steps);
+        return `<tr><td><b>${esc(cn)}</b></td><td><span class="ver ${actual ? "actual" : "anterior"}">${ver}</span></td><td>${rs.length}</td><td>${ss.length}</td><td>${ss.filter(x => x.verdict === "Cumple").length}</td><td>${ss.filter(x => x.verdict === "No cumple").length}</td><td>${new Set(ss.map(x => x.nodeId)).size} de ${actual ? Object.keys(NODES).length : Object.keys(NODES_PREV).length}</td><td>${[...new Set(rs.map(r => r.caseId).filter(Boolean))].join(", ")}</td></tr>`; }).join("")}
       </tbody></table>
       <p class="vlead" style="margin-top:12px"><b>Recomendación:</b> ${esc(VAL.recomendacion)}</p>`),
     sec("realizadas", "Validaciones realizadas", `<table><thead><tr><th>Fecha</th><th>Validación</th><th>Resultado</th><th>Estado</th></tr></thead><tbody>
       ${VAL.validaciones.map(v => `<tr><td>${v[0]}</td><td><b>${esc(v[1])}</b></td><td>${esc(v[2])}</td><td><span class="pill ${v[3] === "Falla" ? "Falla" : v[3] === "Cumple" || v[3] === "Completada" || v[3] === "Analizado" || v[3] === "Sin cambios" ? "Pasa" : "curso"}">${v[3]}</span></td></tr>`).join("")}</tbody></table>`,
       "Todo lo revisado sobre el bot y su flujo, en orden de fecha."),
-    sec("recorridos", "Recorridos de verificación del proceso v0.6", `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
+    sec("recorridos", `Recorridos de verificación del ${TREE_LABEL}`, `<table><thead><tr><th>ID</th><th>Recorrido</th><th>Ruta esperada</th><th>Resultado</th></tr></thead><tbody>
       ${VAL.recorridos.map(r => `<tr><td><b>${r.id}</b></td><td>${esc(r.nombre)}</td><td class="vroute">${esc(r.esperado)}${r.ok ? "" : `<br><span class="muted small">${esc(r.error)}</span>`}</td><td><span class="pill ${r.ok ? "Pasa" : "Falla"}">${r.ok ? "Cumple" : "Falla"}</span></td></tr>`).join("")}</tbody></table>`,
-      `${VAL.recorridos.filter(r => r.ok).length} de ${VAL.recorridos.length} rutas llegan al destino esperado (${VAL.recorridosFecha}). Se ejecutaron con la lógica de esta app para verificar el proceso v0.6; no reemplazan las pruebas en el bot real, que se registran en «Ejecutar prueba».`),
+      `${VAL.recorridos.filter(r => r.ok).length} de ${VAL.recorridos.length} rutas llegan al destino esperado (${VAL.recorridosFecha}). Se ejecutaron con la lógica de esta app para verificar el árbol ${TREE_VERSION}; no reemplazan las pruebas en el bot real, que se registran en «Ejecutar prueba».`),
     sec("criterios", "Criterios de salida", `<table><thead><tr><th>Criterio</th><th>Valor actual</th><th>Meta</th><th>Cumple</th></tr></thead><tbody>
       ${crit.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td><span class="pill ${c[3] ? "Pasa" : "Falla"}">${c[3] ? "Sí" : "No"}</span></td></tr>`).join("")}</tbody></table>`,
       "Se calculan en vivo con las pruebas guardadas en esta app."),
     sec("evidencias", "Evidencias de las pruebas", evid, "Cada paso con su resultado, la observación de la tester y los pantallazos. Haga clic en un pantallazo para verlo completo."),
     sec("defectos", "Defectos encontrados", `<table><thead><tr><th>ID</th><th>Caso</th><th>Nodo</th><th>Severidad</th><th>Descripción</th><th>Estado</th></tr></thead><tbody>${defRows}</tbody></table>`,
       "Incluye los defectos identificados en la revisión y cada paso marcado «No cumple» en la app."),
-    sec("comparacion", "Probado frente a sugerido (v0.6)", `<table><thead><tr><th>Punto</th><th>Árbol v0.3 (base de la prueba)</th><th>Bot real (evidencia)</th><th>Flujo v0.6 (sugerido)</th><th>Qué dejar</th></tr></thead><tbody>
-      ${VAL.comparacion.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join("")}</tbody></table>`,
-      "En 9 de los 11 puntos conviene dejar lo del v0.6; en uno se deja lo que ya hace el bot y en otro hay que completar el v0.6."),
+    sec("comparacion", `Cambios del árbol v0.6 al ${TREE_VERSION}`, `<table><thead><tr><th>Punto</th><th>Árbol v0.6</th><th>Árbol ${TREE_VERSION}</th><th>Qué cambia en las pruebas</th></tr></thead><tbody>
+      ${VAL.comparacion.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}</tbody></table>`,
+      "Las pruebas del 25 y 26 de noviembre se hicieron con el v0.6. Por eso se conservan como historial y el plan de casos se rehízo para el v03."),
     sec("hallazgos", "Hallazgos de la revisión del árbol", `
       ${enApp ? `<div class="vfilter">${["Todos", "Abiertos", "Parcial", "Resuelto"].map(f => `<button class="ptab ${VAL_FILTER === f ? "on" : ""}" data-vfilter="${f}">${f}</button>`).join("")}</div>` : ""}
       <table><thead><tr><th>ID</th><th>Nodo / regla</th><th>Severidad</th><th>Hallazgo</th><th>Recomendación</th><th>Estado</th></tr></thead><tbody>
       ${shown.map(h => `<tr><td><b>${h.id}</b></td><td>${esc(h.nodo)}</td><td><span class="peso ${["Crítica", "Alta"].includes(h.sev) ? "Crítica" : "Moderada"}">${h.sev}</span></td><td>${esc(h.hallazgo)}</td><td>${esc(h.reco)}${h.nota ? `<br><span class="muted small">${esc(h.nota)}</span>` : ""}</td><td>${selEstado(h.id, h.estado, ["Abierto", "Parcial", "Resuelto", "Aceptado"], "data-hz")}</td></tr>`).join("")}</tbody></table>`,
       `${st.hzResueltos} resueltos de ${VAL.hallazgos.length}. ${app ? "Cambie el estado cuando el equipo resuelva o acepte un hallazgo; queda guardado en este navegador." : ""}`),
-    sec("justificacion", "Por qué incorporar el v0.6 al proceso", `<div class="vjust">${VAL.justificacion.map(j => `<div><b>${esc(j[0])}</b><p>${esc(j[1])}</p></div>`).join("")}</div>`,
-      "El v0.6 convierte en reglas explícitas lo que el árbol v0.3 dejaba a criterio del bot o de la agente: eso permite proteger a la persona, auditar el servicio y probarlo."),
+    sec("justificacion", `Qué mejora el ${TREE_VERSION} y qué queda pendiente`, `<div class="vjust">${VAL.justificacion.map(j => `<div><b>${esc(j[0])}</b><p>${esc(j[1])}</p></div>`).join("")}</div>`,
+      "Lectura del árbol frente al anterior, para decidir qué validar con los equipos psicosocial y jurídico antes de implementarlo."),
     sec("recomendaciones", "Recomendaciones y próximos pasos", `<ol class="vreco">${VAL.recomendaciones.map(r => `<li>${esc(r)}</li>`).join("")}</ol>`),
   ].join("");
 }
 
 async function viewValidacion() {
   const runs = await DB.all();
-  const nav = [["estado", "Estado"], ["realizadas", "Validaciones realizadas"], ["recorridos", "Recorridos del proceso"], ["criterios", "Criterios de salida"], ["evidencias", "Evidencias"], ["defectos", "Defectos"], ["comparacion", "Probado vs v0.6"], ["hallazgos", "Hallazgos"], ["justificacion", "Justificación"], ["recomendaciones", "Recomendaciones"]];
+  const nav = [["estado", "Estado"], ["realizadas", "Validaciones realizadas"], ["recorridos", "Recorridos del árbol"], ["criterios", "Criterios de salida"], ["evidencias", "Evidencias"], ["defectos", "Defectos"], ["comparacion", "Cambios v0.6 → v03"], ["hallazgos", "Hallazgos"], ["justificacion", "Justificación"], ["recomendaciones", "Recomendaciones"]];
   return `<div class="vgrid">
     <aside class="card vnav">
       <h3>Validación del bot</h3>
@@ -165,7 +171,7 @@ function bindValidacion() {
       .verdict-box{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#fde8e6;margin-bottom:10px}.verdict-box.ok{background:#e4f5eb}.vb-ico{font-size:22px;font-weight:bold}
       .vjust div{margin:8px 0}.vjust p{margin:2px 0} tr{page-break-inside:avoid} .vrun-head{margin:10px 0 4px}
     </style></head><body>
-    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">Proceso v0.6 · generado ${fmtDate(new Date().toISOString())}</div></div></header>
+    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">${TREE_LABEL} · generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")}</div></div></header>
     ${valSections(runs, "report")}</body></html>`;
     download(`Validacion_chatbot_SALVIA_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
   };

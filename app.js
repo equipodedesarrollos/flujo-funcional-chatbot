@@ -361,7 +361,9 @@ function nodeHistory(id) {
   // solo pruebas del árbol vigente: los IDs del árbol anterior significan otra cosa
   ALL_RUNS.filter(esArbolActual).forEach(r => r.steps.forEach((s, i) => { if (s.nodeId === id && !(RUN && r.id === RUN.id && i >= RUN.steps.length)) prev.push({ ...s, run: r, n: i + 1 }); }));
   const recs = (typeof VAL !== "undefined" ? VAL.recorridos : []).filter(r => r.obtenido.split(" > ").includes(id));
-  const defs = (typeof VAL !== "undefined" ? VAL.defectos : []).filter(d => d.nodo.split(/[ ,→]+/).includes(id));
+  // los defectos del árbol anterior se ubican en el v03 con «nodo3»
+  const defs = (typeof VAL !== "undefined" ? VAL.defectos : []).filter(d => d.estado !== "No aplica"
+    && ((d.arbol && d.arbol !== TREE_VERSION) ? (d.nodo3 || "") : d.nodo).split(/[ ,→]+/).includes(id));
   const hzs = (typeof VAL !== "undefined" ? VAL.hallazgos : []).filter(h => (h.nodo.match(/\b[A-Z]+\d+[a-z]?\b/g) || []).includes(id));
   const blk = (t, n, body) => `<div class="nh-blk"><div class="nh-t">${t} <span class="muted small">(${n})</span></div>${body}</div>`;
   let html = "";
