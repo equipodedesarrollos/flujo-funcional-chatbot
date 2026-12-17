@@ -152,7 +152,10 @@ const NODES = {
     regla: "Selección única obligatoria. Guardar el tipo de reporte según la categoría del formulario (víctima, tercero, familiar u hombre con posibilidad de ejercer violencia). N3a es común; al finalizarlo se abre exclusivamente la rama seleccionada. No recorrer los otros perfiles.",
     datos: "tipo_reporte · Obligatorio",
     opts: [
-      { label: "1. Soy víctima de violencias contra las mujeres y/o basada en género\n2. Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.\n3. Soy familiar de una víctima de feminicidio\n4. Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género", to: "N3a", flag: "victima" } ] },
+      { label: "1. Soy víctima de violencias contra las mujeres y/o basada en género", to: "N3a", flag: "victima" },
+      { label: "2. Quiero reportar violencias contra las mujeres y/o basada en género que afectan a otra persona.", to: "N3a", flag: "tercero" },
+      { label: "3. Soy familiar de una víctima de feminicidio", to: "N3a", flag: "familiar" },
+      { label: "4. Quiero buscar ayuda porque puedo ejercer violencias contra las mujeres y/o basada en género", to: "N3a", flag: "hombre" } ] },
 
   // 4.0 · Reporte ordinario: ajustes comunes
   N3a: { tipo: "Decisión", nombre: "Ajustes razonables", fase: "4.0 · Reporte ordinario: ajustes comunes",
@@ -163,8 +166,7 @@ const NODES = {
     redirect: (run) => perfilInicio(run),
     opts: [
       { label: "Guía-intérprete para personas sordociegas.", to: "V01" },
-      { label: "Intérprete de idiomas.", to: "V01" },
-      { label: "traducción (otra lengua distinta al español).", to: "V01" },
+      { label: "Intérprete de idiomas / traducción (otra lengua distinta al español).", to: "V01" },
       { label: "Apoyos para la comunicación (pictogramas, tableros, comunicación aumentativa, etc.).", to: "V01" },
       { label: "Información en formatos accesibles (lectura fácil, macrotipo, audio, braille).", to: "V01" },
       { label: "Adecuaciones de accesibilidad física (rampas, ascensor, barandas, silla adecuada, etc.).", to: "V01" },
