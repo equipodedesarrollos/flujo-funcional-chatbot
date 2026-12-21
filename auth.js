@@ -13,22 +13,23 @@ const ROLES = {
 /* Administrador inicial: existe en todos los navegadores. La clave se entrega aparte
    y conviene cambiarla en el primer ingreso (botón «Clave»). */
 const ADMIN_INICIAL = {
-  correo: "desarrollo02@salvia.gov.co", nombre: "Administrador SALVIA", rol: "Administrador",
+  correo: "admin@salvia.gov.co", nombre: "Administrador SALVIA", rol: "Administrador",
   sal: "d0f8788883cbe6653e8e3103",
   clave: "pbkdf2:a4ae01ce0cfec9858568f300915f260a0823f9d1589c601b3092066ab31cc751",
 };
-// Correo que usó el administrador antes del cambio a desarrollo02@salvia.gov.co
-const ADMIN_CORREO_ANTERIOR = "admin@salvia.local";
+// Correos que usó antes el administrador; si alguno sigue guardado en el navegador se pasa al actual
+const ADMIN_CORREOS_ANTERIORES = ["desarrollo02@salvia.gov.co", "admin@salvia.local"];
 
 async function asegurarAdmin() {
   // Si en este navegador existe el administrador con el correo anterior, se pasa al nuevo
   // conservando su clave, y la sesión abierta sigue activa con el correo nuevo.
   try {
-    const viejo = await DB.users.get(ADMIN_CORREO_ANTERIOR);
-    if (viejo && !(await DB.users.get(ADMIN_INICIAL.correo))) {
-      await DB.users.put({ ...viejo, correo: ADMIN_INICIAL.correo });
-      await DB.users.del(ADMIN_CORREO_ANTERIOR);
-      if (Auth.user && Auth.user.correo === ADMIN_CORREO_ANTERIOR) { Auth.user.correo = ADMIN_INICIAL.correo; Auth.touch(); }
+    for (const anterior of ADMIN_CORREOS_ANTERIORES) {
+      const viejo = await DB.users.get(anterior);
+      if (!viejo) continue;
+      if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...viejo, correo: ADMIN_INICIAL.correo });
+      await DB.users.del(anterior);
+      if (Auth.user && Auth.user.correo === anterior) { Auth.user.correo = ADMIN_INICIAL.correo; Auth.touch(); }
     }
   } catch (e) { console.warn("No se pudo actualizar el correo del administrador", e); }
   try { if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...ADMIN_INICIAL, creado: new Date().toISOString(), activo: true }); }
