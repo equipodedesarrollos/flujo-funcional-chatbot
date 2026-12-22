@@ -552,7 +552,7 @@ async function viewHistory() {
     <div class="row" style="margin-bottom:12px">
       <h2 style="margin:0">Historial de pruebas</h2><span class="spacer"></span>
       ${Auth.can("exportar") ? `<button class="btn small" id="exp-csv">Exportar CSV</button>
-      <button class="btn small" id="exp-json">Respaldo (JSON)</button>` : ""}
+      <button class="btn small" id="exp-json">${Auth.user.rol === "Tester" ? "Descargar mis pruebas" : "Respaldo (JSON)"}</button>` : ""}
       ${Auth.can("admin") ? `<label class="btn small">Importar respaldo<input type="file" id="imp-json" accept=".json" hidden></label>
       <button class="btn small danger" id="clear-all">Limpiar todo</button>` : ""}
     </div>
@@ -839,10 +839,15 @@ function bindView() {
     await DB.del(b.dataset.delete); if (RUN && RUN.id === b.dataset.delete) { RUN = null; DRAFT = null; } render();
   });
   const ej = $("#exp-json"); if (ej) ej.onclick = async () => {
-    const pruebas = await DB.all();
+    const tester = Auth.user.rol === "Tester";
+    // el tester descarga solo lo suyo, para enviarlo a administración
+    const pruebas = (await DB.all()).filter(r => !tester || (r.usuario && r.usuario.correo === Auth.user.correo));
+    if (tester && !pruebas.length) return toast("En este navegador no hay pruebas suyas para descargar.");
     await logEvent("Respaldo exportado", `${pruebas.length} pruebas`);
     const data = { formato: "salvia-respaldo-2", exportado: new Date().toISOString(), por: Auth.user.nombre, arbol: TREE_VERSION, pruebas, bitacora: await DB.log.all() };
-    download(`salvia_pruebas_respaldo_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), "application/json");
+    const quien = tester ? "_" + Auth.user.correo.split("@")[0] : "";
+    download(`salvia_pruebas${tester ? "" : "_respaldo"}${quien}_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(tester ? { ...data, bitacora: (data.bitacora || []).filter(e => e.correo === Auth.user.correo || e.usuario === Auth.user.correo) } : data), "application/json");
+    if (tester) toast("Archivo descargado: envíelo a administración");
   };
   const ca = $("#clear-all"); if (ca) ca.onclick = async () => {
     if (!await ask("¿Borrar TODAS las pruebas y pantallazos guardados en este navegador? Descargue antes un respaldo si lo necesita.")) return;
@@ -857,7 +862,9 @@ function bindView() {
       let ev = 0;
       for (const e of (data.bitacora || [])) { try { await DB.log.add(e); ev++; } catch { /* ya estaba */ } }
       await logEvent("Respaldo importado", `${pruebas.length} pruebas y ${ev} eventos de bitácora${data.por ? " · exportado por " + data.por : ""}`);
-      toast(`${pruebas.length} pruebas importadas`); render();
+      // las pruebas del equipo que vienen en el respaldo pasan también al seguimiento en línea
+      const enviadas = await Nube.subirDeRespaldo(pruebas);
+      toast(`${pruebas.length} pruebas importadas${enviadas ? ` · ${enviadas} enviadas al seguimiento del equipo` : ""}`); render();
     } catch { toast("El archivo no es un respaldo válido."); }
   };
 
