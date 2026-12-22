@@ -2,7 +2,7 @@
 
 Plataforma del Equipo Desarrollos SALVIA para las pruebas funcionales del chatbot. Trabaja con la versión final del árbol de decisión, del 15 de diciembre de 2026.
 
-Para abrirla: https://oficinadedesarrollosalvia.github.io/flujo-funcional-chatbot/
+Para abrirla: https://equipodedesarrollos.github.io/flujo-funcional-chatbot/
 
 ## Qué se puede hacer
 
