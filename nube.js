@@ -75,7 +75,8 @@ const Nube = {
         await this.rpc("chatbot_cambiar_token", { p_correo: correo, p_token: temporal, p_nuevo: this.token });
         await this.rpc("chatbot_ingreso", { p_correo: correo, p_token: this.token });
         this.ok = true; this.guardarSesion(); this.subirPendientes();
-        closeModal(); toast("Usuario conectado al seguimiento del equipo");
+        closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo");
+        if (typeof afterLogin === "function" && !RUN) afterLogin();
       } catch (e) { $("#vin-msg").textContent = e.credenciales ? "La clave temporal no coincide." : "No se pudo conectar. Revise la conexión a internet."; }
     };
   },
@@ -107,15 +108,48 @@ const Nube = {
   },
   async subir(id) {
     const run = await DB.get(id); if (!run) return this.marcarPendiente(id, false);
-    try {
-      const datos = { ...run }; delete datos.remota;
-      await this.rpc("chatbot_guardar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id, p_datos: datos });
-      this.marcarPendiente(id, false);
-    } catch (e) { console.warn("Prueba pendiente de subir", id, e.message); }
+    const enviar = (datos) => this.rpc("chatbot_guardar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id, p_datos: datos });
+    const datos = { ...run }; delete datos.remota;
+    try { await enviar(datos); this.marcarPendiente(id, false); return true; }
+    catch (e) {
+      if (e.credenciales) { console.warn("Prueba pendiente de subir", id, e.message); return false; }
+      // una prueba con muchos pantallazos puede ser muy pesada: se sube sin las imágenes y se deja la cuenta
+      try {
+        const sin = (l) => (l || []).map(s => ({ name: s.name, at: s.at, enNavegador: true }));
+        await enviar({ ...datos, steps: (datos.steps || []).map(s => ({ ...s, shots: sin(s.shots) })), finalShots: sin(datos.finalShots) });
+        this.marcarPendiente(id, false); return true;
+      } catch (e2) { console.warn("Prueba pendiente de subir", id, e2.message); return false; }
+    }
   },
   async subirPendientes() {
     const mias = (await DB.all()).filter(r => r.usuario && r.usuario.correo === this.correo && !r.remota).map(r => r.id);
-    for (const id of new Set([...this.pendientes(), ...mias])) await this.subir(id);
+    let n = 0;
+    for (const id of new Set([...this.pendientes(), ...mias])) if (await this.subir(id)) n++;
+    return n;
+  },
+  // quien ya tenía la sesión abierta antes de existir el seguimiento se conecta una vez con su clave
+  pedirConexion() {
+    if (this.ok || !Auth.user || !crypto.subtle || $("#modal:not(.hidden)")) return;
+    try { if (sessionStorage.getItem("salvia-nube-luego")) return; } catch {}
+    modal(`<form id="conectar-nube" class="form" style="max-width:440px">
+      <h2 class="full" style="margin:0">Conecte su usuario al seguimiento</h2>
+      <p class="muted full" style="margin:0">Administración ya puede ver el avance del equipo. Escriba su clave de ingreso una sola vez para enviar las pruebas que ya hizo en este navegador.</p>
+      <label class="f full">Su clave <input name="clave" type="password" required autocomplete="current-password"></label>
+      <p class="login-msg full" id="con-msg"></p>
+      <div class="full row"><button class="btn ghost" type="button" id="con-luego">Más tarde</button><span class="spacer"></span><button class="btn primary" type="submit">Conectar</button></div>
+    </form>`);
+    $("#con-luego").onclick = () => { try { sessionStorage.setItem("salvia-nube-luego", "1"); } catch {} closeModal(); };
+    $("#conectar-nube").onsubmit = async (ev) => {
+      ev.preventDefault();
+      const btn = ev.target.querySelector("[type=submit]"), msg = $("#con-msg");
+      const u = await DB.users.get(Auth.user.correo), clave = ev.target.clave.value;
+      if (!u || await hashClave(clave, u.sal) !== u.clave) return msg.textContent = "La clave no coincide.";
+      btn.disabled = true; btn.textContent = "Conectando…";
+      await this.conectar(u.correo, clave, u);
+      if ($("#vincular")) return;  // pidió la clave temporal
+      if (!this.ok) { btn.disabled = false; btn.textContent = "Conectar"; return msg.textContent = "No se pudo conectar. Revise la conexión a internet."; }
+      closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo");
+    };
   },
   alBorrar(id) { if (this.ok) this.rpc("chatbot_borrar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id }).catch(() => {}); },
   evento(accion, detalle, prueba) {
