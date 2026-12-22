@@ -15,7 +15,8 @@ function hzList() {
   return VAL.hallazgos.map(h => ({ ...h, estado: m[h.id] || h.estado }));
 }
 
-const DEF_CERRADOS = ["Cerrado", "No aplica"];
+const DEF_CERRADOS = ["Cerrado", "Corregido", "No aplica"];
+const DEF_ESTADOS = ["Abierto", "En corrección", "Para re-probar", "Corregido", "Se ajusta el árbol", "Cerrado", "No aplica"];
 
 // Cifras del tablero: solo cuentan las pruebas hechas con el árbol vigente
 function valStats(todas) {
@@ -81,7 +82,8 @@ function valSections(runs, mode) {
       </tbody></table></div>`;
   }).join("") : `<p class="muted">Aún no hay pruebas registradas.</p>`;
 
-  const defRows = VAL.defectos.map(d => `<tr><td><b>${d.id}</b>${d.arbol ? `<br><span class="ver anterior">${nombreVersion(d.arbol)}</span>` : ""}</td><td>${d.caso}</td><td>${d.nodo}</td><td><span class="peso ${d.sev === "Alta" || d.sev === "Crítica" ? "Crítica" : "Moderada"}">${d.sev}</span></td><td>${esc(d.desc)}<br><span class="muted small">${esc(d.evid)}${d.nota ? ` · ${esc(d.nota)}` : ""}</span></td><td>${selEstado(d.id, defMap[d.id] || d.estado, ["Abierto", "En corrección", "Para re-probar", "Cerrado", "No aplica"], "data-def")}</td></tr>`).join("")
+  const defRep = VAL.defectos.filter(d => d.reporte);
+  const defRows = VAL.defectos.map(d => `<tr><td><b>${d.id}</b>${d.arbol ? `<br><span class="ver anterior">${nombreVersion(d.arbol)}</span>` : ""}</td><td>${d.caso}</td><td>${d.nodo}</td><td><span class="peso ${d.sev === "Alta" || d.sev === "Crítica" ? "Crítica" : "Moderada"}">${d.sev}</span></td><td>${esc(d.desc)}<br><span class="muted small">${esc(d.evid)}${d.nota ? ` · ${esc(d.nota)}` : ""}</span></td><td>${selEstado(d.id, defMap[d.id] || d.estado, DEF_ESTADOS, "data-def")}</td></tr>`).join("")
     + st.autoDef.map(s => `<tr><td><b>Paso ${s.n}</b></td><td>${s.run.caseId || "libre"}</td><td>${s.nodeId}</td><td>—</td><td>${esc(s.note || "Marcado «No cumple» en la prueba")}${s.realNode ? `<br><span class="muted small">Debía ir a ${s.expected} y fue a ${s.realNode}</span>` : ""}</td><td><span class="pill Falla">Registrado en prueba</span></td></tr>`).join("");
 
   const sec = (id, title, body, lead = "") => `<section class="card vsec" id="v-${id}"><h2>${title}</h2>${lead ? `<p class="vlead">${lead}</p>` : ""}${body}</section>`;
@@ -120,7 +122,7 @@ function valSections(runs, mode) {
       ${crit.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td><span class="pill ${c[3] ? "Pasa" : "Falla"}">${c[3] ? "Sí" : "No"}</span></td></tr>`).join("")}</tbody></table>`,
       "Se calculan en vivo con las pruebas guardadas en esta app."),
     sec("evidencias", "Evidencias de las pruebas", evid, "Cada paso con su resultado, la observación de la tester y los pantallazos. Haga clic en un pantallazo para verlo completo."),
-    sec("defectos", "Defectos encontrados", `<table><thead><tr><th>ID</th><th>Caso</th><th>Nodo</th><th>Severidad</th><th>Descripción</th><th>Estado</th></tr></thead><tbody>${defRows}</tbody></table>`,
+    sec("defectos", "Defectos encontrados", `${defRep.length ? `<div class="rep-def"><div><b>Reporte de defectos del 22-12-2026</b><span class="muted small">${defRep.length} defectos · ${["Crítica", "Alta", "Media", "Baja"].map(g => `${defRep.filter(d => d.sev === g).length} ${g.toLowerCase()}${defRep.filter(d => d.sev === g).length === 1 ? "" : "s"}`).join(" · ")} · prueba en WhatsApp de 10:04 a. m. a 1:32 p. m. Los que no estaban en las pruebas se registraron como pruebas nuevas en el Historial.</span></div><a class="btn small" href="assets/reportes/Defectos_del_chatbot_SALVIA_22-12-2026.xlsx" download>Descargar reporte (Excel)</a></div>` : ""}<table><thead><tr><th>ID</th><th>Caso</th><th>Nodo</th><th>Severidad</th><th>Descripción</th><th>Estado</th></tr></thead><tbody>${defRows}</tbody></table>`,
       "Incluye los defectos identificados en la revisión y cada paso marcado «No cumple» en la app."),
     sec("comparacion", "Cambios árbol de decisión funcional", `<table><thead><tr><th>Punto</th><th>Primera versión</th><th>Versión final</th><th>Qué cambia en las pruebas</th></tr></thead><tbody>
       ${VAL.comparacion.map(r => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}</tbody></table>`,
