@@ -1032,6 +1032,7 @@ window.addEventListener("hashchange", async () => { if (/^#(acceso|usuarios)=/.t
   // Reanuda automáticamente la última prueba en curso
   await afterLogin();
   avisoEnlace();
+  setTimeout(() => Nube.pedirConexion(), 800);
 })();
 
 /* Al ingresar, retoma la última prueba en curso de esa persona */
