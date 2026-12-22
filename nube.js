@@ -140,7 +140,7 @@ const Nube = {
     try { if (!forzar && sessionStorage.getItem("salvia-nube-luego")) return; } catch {}
     modal(`<form id="conectar-nube" class="form" style="max-width:440px">
       <h2 class="full" style="margin:0">Conecte su usuario al seguimiento</h2>
-      <p class="muted full" style="margin:0">Administración ya puede ver el avance del equipo. Escriba su clave de ingreso una sola vez para enviar las pruebas que ya hizo en este navegador.</p>
+      <p class="muted full" style="margin:0">${Auth.user.rol === "Administrador" ? "Escriba su clave una sola vez para traer a su Historial, a la Cobertura y al Seguimiento las pruebas que ha registrado todo el equipo." : "Administración ya puede ver el avance del equipo. Escriba su clave de ingreso una sola vez para enviar las pruebas que ya hizo en este navegador."}</p>
       <label class="f full">Su clave <input name="clave" type="password" required autocomplete="current-password"></label>
       <p class="login-msg full" id="con-msg"></p>
       <div class="full row"><button class="btn ghost" type="button" id="con-luego">Más tarde</button><span class="spacer"></span><button class="btn primary" type="submit">Conectar</button></div>
@@ -155,7 +155,7 @@ const Nube = {
       await this.conectar(u.correo, clave, u);
       if ($("#vincular")) return;  // pidió la clave temporal
       if (!this.ok) { btn.disabled = false; btn.textContent = "Conectar"; return msg.textContent = this.ultimoError || "No se pudo conectar. Revise la conexión a internet."; }
-      closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo"); render();
+      closeModal(); toast(Auth.user.rol === "Administrador" ? "Conectado: en unos segundos aparecen las pruebas del equipo" : "Listo: sus pruebas ya se ven en el seguimiento del equipo"); render();
     };
   },
   async subirDeRespaldo(pruebas) {
