@@ -197,6 +197,12 @@ function viewSetup() {
   const nPend = CASES.filter(c => estadoDe(c.id) === "pendiente").length;
   const nFalla = CASES.filter(c => estadoDe(c.id) === "falla").length;
   const ETQ = { pendiente: "Sin probar", pasa: "Pasa", falla: "Falla" };
+  // la plataforma asigna sola la siguiente prueba del plan, en orden: primero las que faltan, luego las que fallaron
+  const ocupados = new Set(ALL_RUNS.filter(r => r.status === "en curso" && r.caseId).map(r => r.caseId));
+  const sigCaso = CASES.find(c => estadoDe(c.id) === "pendiente" && !ocupados.has(c.id))
+    || CASES.find(c => estadoDe(c.id) === "falla" && !ocupados.has(c.id)) || null;
+  const hechos = CASES.length - nPend;
+  const puedeElegir = ["Administrador", "Coordinación"].includes(Auth.user.rol);
   const pickItems = mods.map(m => `<li class="pk-mod">${esc(m)}</li>` + CASES.filter(c => c.modulo === m).map(c => {
     const st = estadoDe(c.id);
     return `<li><button type="button" class="pk-item" data-pick="${c.id}" data-estado="${st}" data-crit="${c.prioridad === "Crítica" ? 1 : 0}"
@@ -215,7 +221,16 @@ function viewSetup() {
         ${pend.length ? `<p class="pend">Tiene ${pend.length} prueba${pend.length === 1 ? "" : "s"} en curso: ${pend.map(r => `<button class="link" data-resume="${r.id}">${esc(r.caseId || "libre")} · ${fmtDate(r.start)}</button>`).join(" · ")}</p>` : ""}
       </div>
       <form id="setup" class="form">
-        <div class="full picker">
+        <div class="full siguiente">
+          ${sigCaso ? `
+          <div class="sg-head"><span>Siguiente prueba del plan</span><b>${hechos} de ${CASES.length} probadas</b></div>
+          <div class="sg-bar"><i style="width:${Math.round(hechos / CASES.length * 100)}%"></i></div>
+          <div class="sg-case"><b>${sigCaso.id}</b><span>${esc(sigCaso.modulo)}</span>${sigCaso.prioridad === "Crítica" ? `<i class="pk-crit">Crítica</i>` : ""}${estadoDe(sigCaso.id) === "falla" ? `<i class="pk-st falla">Repetir: falló</i>` : ""}</div>
+          <p class="muted small">La plataforma toma los casos en orden; al terminar éste sigue con el próximo.</p>`
+          : `<div class="sg-head"><span>Plan de pruebas</span><b>Todas las pruebas están hechas y pasan</b></div><p class="muted small">Puede hacer un recorrido libre.</p>`}
+        </div>
+        <details class="full picker-d ${puedeElegir ? "" : "hidden"}"><summary>Elegir otro caso (coordinación)</summary>
+        <div class="picker">
           <div class="pk-head">
             <span class="pk-lbl">Caso del plan de pruebas</span>
             ${nPend ? `<button type="button" class="btn small" id="pk-next">Tomar el siguiente pendiente</button>` : ""}
@@ -235,7 +250,7 @@ function viewSetup() {
             ${pickItems}
           </ul>
           <p class="pk-vacio hidden" id="pk-vacio">No hay casos con ese filtro.</p>
-        </div>
+        </div></details>
         <div class="full" id="case-preview"></div>
         <label class="f">Tester <input name="tester" required readonly value="${esc(Auth.user.nombre)}" title="Se toma de la sesión"></label>
         <label class="f">Canal
@@ -515,7 +530,7 @@ function viewFinish() {
       <div class="actions">
         <button class="btn ghost" id="btn-undo">Volver al último paso</button>
         <span class="spacer"></span>
-        <button class="btn primary big" id="btn-save">Guardar prueba</button>
+        <button class="btn primary big" id="btn-save">Guardar y seguir con la siguiente prueba →</button>
       </div>
     </section>
     ${sidePanel(RUN, { finished: true })}
@@ -678,6 +693,9 @@ function bindView() {
       if (b) { sel.value = b.dataset.pick; sel.onchange(); b.parentElement.hidden = false; b.scrollIntoView({ block: "nearest" }); }
     };
     filtrar(); marcar();
+    // al abrir, queda listo el siguiente caso del plan
+    const sig = $(".sg-case b")?.textContent;
+    if (sig && !sel.value) { sel.value = sig; setTimeout(() => sel.onchange(), 0); }
     sel.onchange = () => {
       marcar();
       showCase();
@@ -798,8 +816,8 @@ function bindView() {
       await DB.put(RUN);
       await logEvent("Prueba guardada", `Resultado: ${RUN.result}${RUN.defect ? " · " + RUN.defect : ""} · ${RUN.steps.length} pasos`, RUN);
       const id = RUN.id; RUN = null; DRAFT = null;
-      toast("Prueba guardada");
-      VIEW = "historial"; await render();
+      toast("Prueba guardada. Quedó lista la siguiente prueba del plan.");
+      VIEW = "ejecutar"; await render(); window.scrollTo({ top: 0, behavior: "smooth" });
       if (await ask("¿Descargar el informe de esta prueba con los pantallazos?")) report(id);
     };
     ["#result", "#defect", "#final-note"].forEach(s => { const el = $(s); if (el) el.onchange = () => { RUN.result = $("#result").value; RUN.defect = $("#defect").value; RUN.finalNote = $("#final-note").value; persist(); }; });
