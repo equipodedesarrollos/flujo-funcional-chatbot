@@ -1057,6 +1057,9 @@ window.addEventListener("hashchange", async () => { if (/^#(acceso|usuarios)=/.t
     (guardada.steps || []).forEach((st, i) => { if (VIEJA.test(st.note || "") && r.steps[i] && r.steps[i].note) { st.note = r.steps[i].note; cambio = true; } });
     if (cambio) { delete guardada.canalOriginal; if (guardada.canal === "Página web" && r.canal === "Chat web") guardada.canal = r.canal; await DB.put(guardada); }
   }
+  // En la copia privada de la plataforma (sin conexión a la base de datos) las pruebas del equipo
+  // vienen en un archivo aparte; en el sitio público ese archivo no existe y no pasa nada
+  await cargarCopiaEquipo();
   // Reanuda automáticamente la última prueba en curso
   await afterLogin();
   avisoEnlace();
@@ -1066,6 +1069,22 @@ window.addEventListener("hashchange", async () => { if (/^#(acceso|usuarios)=/.t
   traerEquipo(); setInterval(traerEquipo, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { buscarVersionNueva(); Nube.reportarVisita(); } });
 })();
+
+async function cargarCopiaEquipo() {
+  if (/github\.io$/.test(location.hostname)) return;
+  try {
+    const r = await fetch("equipo-datos.json", { cache: "no-cache" });
+    if (!r.ok) return;
+    const pruebas = await r.json(); let n = 0;
+    for (const p of Array.isArray(pruebas) ? pruebas : []) {
+      if (!p || !p.id) continue;
+      const local = await DB.get(p.id);
+      if (local && !local.remota) continue;
+      await DB.put({ ...p, remota: true }); n++;
+    }
+    if (n) console.info(`${n} pruebas del equipo cargadas desde la copia`);
+  } catch { /* sin archivo de equipo */ }
+}
 
 /* Pruebas del equipo: se traen cada 30 s y, si llegó algo, se vuelve a dibujar la vista sin mover la pantalla */
 async function traerEquipo() {
