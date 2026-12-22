@@ -585,7 +585,7 @@ async function viewCoverage() {
   const anteriores = todas.length - runs.length;
   const visits = {};
   NODE_ORDER.forEach(id => visits[id] = { n: 0, ko: 0 });
-  runs.forEach(r => r.steps.forEach(s => { visits[s.nodeId].n++; if (s.verdict === "No cumple") visits[s.nodeId].ko++; }));
+  runs.forEach(r => (r.steps || []).forEach(s => { if (!visits[s.nodeId]) return; visits[s.nodeId].n++; if (s.verdict === "No cumple") visits[s.nodeId].ko++; }));
   const covered = NODE_ORDER.filter(id => visits[id].n).length;
   const byCase = {};
   runs.filter(r => r.caseId && r.status !== "en curso").sort((a, b) => a.start.localeCompare(b.start)).forEach(r => byCase[r.caseId] = r.result);
@@ -1043,8 +1043,19 @@ window.addEventListener("hashchange", async () => { if (/^#(acceso|usuarios)=/.t
   setTimeout(() => Nube.pedirConexion(), 800);
   Nube.reportarVisita();
   setInterval(buscarVersionNueva, 90000);
+  traerEquipo(); setInterval(traerEquipo, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { buscarVersionNueva(); Nube.reportarVisita(); } });
 })();
+
+/* Pruebas del equipo: se traen cada 30 s y, si llegó algo, se vuelve a dibujar la vista sin mover la pantalla */
+async function traerEquipo() {
+  if (document.hidden) return;
+  const n = await Nube.sincronizarEquipo();
+  if (!n || !Auth.user) return;
+  const ocupado = !$("#modal").classList.contains("hidden") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "") || (VIEW === "ejecutar" && RUN);
+  if (ocupado || VIEW === "seguimiento") return;
+  const y = window.scrollY; await render(); window.scrollTo(0, y);
+}
 
 /* Si se publica una versión nueva, la página se recarga sola (guardando antes lo que se esté escribiendo),
    para que nadie siga trabajando con una versión vieja guardada en el navegador */
