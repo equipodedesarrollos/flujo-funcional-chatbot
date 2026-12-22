@@ -1,0 +1,127 @@
+/* Seguimiento del equipo en línea.
+   Cada ingreso, prueba y evento se guarda también en la base de datos compartida, para que
+   administración y coordinación vean lo que hace cada persona desde cualquier navegador.
+   Las tablas no se leen directamente: cada llamada lleva el correo y una llave derivada de la
+   clave de la persona, que la base de datos verifica. La clave nunca sale del navegador. */
+const NUBE_URL = "https://kdejzqmltcyxvznfotmk.supabase.co";
+const NUBE_LLAVE = "sb_publishable_NxFvW349q9lZj9fBTLScMg_3dSgS6hk";
+const NUBE_SESION = "salvia-nube";
+const NUBE_PENDIENTES = "salvia-nube-pendientes";
+
+const Nube = {
+  correo: "", token: "", ok: false,
+  timers: {},
+
+  // la llave se calcula con el sal original de la persona, para que no cambie al crear la clave personal
+  salDe(correo, u) {
+    if (typeof ADMIN_INICIAL !== "undefined" && correo === ADMIN_INICIAL.correo) return ADMIN_INICIAL.sal;
+    const fijo = (typeof USUARIOS_EQUIPO !== "undefined" ? USUARIOS_EQUIPO : []).find(x => x.correo === correo);
+    return fijo ? fijo.sal : (u && u.sal) || correo;
+  },
+  async llave(clave, correo, u) {
+    const sal = this.salDe(correo, u) + "|servidor";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(sal), iterations: 120000, hash: "SHA-256" }, key, 256);
+    return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
+  },
+
+  async rpc(fn, args) {
+    const r = await fetch(`${NUBE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: NUBE_LLAVE, Authorization: `Bearer ${NUBE_LLAVE}` },
+      body: JSON.stringify(args),
+    });
+    const txt = await r.text();
+    if (!r.ok) {
+      let m = txt; try { m = JSON.parse(txt).message || txt; } catch {}
+      const e = new Error(m); e.credenciales = /credenciales/.test(m); throw e;
+    }
+    return txt ? JSON.parse(txt) : null;
+  },
+
+  cargar() {
+    try { const s = JSON.parse(localStorage.getItem(NUBE_SESION) || "null"); if (s && Auth.user && s.correo === Auth.user.correo) { Object.assign(this, s, { ok: true }); } } catch {}
+  },
+  guardarSesion() { try { localStorage.setItem(NUBE_SESION, JSON.stringify({ correo: this.correo, token: this.token })); } catch {} },
+  salir() { this.correo = this.token = ""; this.ok = false; try { localStorage.removeItem(NUBE_SESION); } catch {} },
+
+  // al ingresar: registra el ingreso y sube lo pendiente
+  async conectar(correo, clave, u) {
+    if (!crypto.subtle) return;
+    try {
+      this.correo = correo; this.token = await this.llave(clave, correo, u);
+      await this.rpc("chatbot_ingreso", { p_correo: correo, p_token: this.token });
+      this.ok = true; this.guardarSesion(); this.subirPendientes();
+    } catch (e) {
+      this.ok = false;
+      // quien ya había creado su clave personal antes de existir el seguimiento la vincula una vez con su clave temporal
+      if (e.credenciales && u && !u.debeCambiar) return this.pedirVinculo(correo, u);
+      console.warn("Seguimiento en línea no disponible", e.message);
+    }
+  },
+  pedirVinculo(correo, u) {
+    modal(`<form id="vincular" class="form" style="max-width:440px">
+      <h2 class="full" style="margin:0">Conectar su usuario al seguimiento</h2>
+      <p class="muted full" style="margin:0">Para que administración vea sus pruebas, escriba una sola vez la <b>clave temporal</b> que le entregaron al crear su usuario. Su clave personal no cambia.</p>
+      <label class="f full">Clave temporal <input name="temporal" type="password" required autocomplete="off"></label>
+      <p class="login-msg full" id="vin-msg"></p>
+      <div class="full row"><button class="btn ghost" type="button" id="vin-luego">Más tarde</button><span class="spacer"></span><button class="btn primary" type="submit">Conectar</button></div>
+    </form>`);
+    $("#vin-luego").onclick = () => closeModal();
+    $("#vincular").onsubmit = async (ev) => {
+      ev.preventDefault();
+      try {
+        const temporal = await this.llave(ev.target.temporal.value, correo, u);
+        await this.rpc("chatbot_cambiar_token", { p_correo: correo, p_token: temporal, p_nuevo: this.token });
+        await this.rpc("chatbot_ingreso", { p_correo: correo, p_token: this.token });
+        this.ok = true; this.guardarSesion(); this.subirPendientes();
+        closeModal(); toast("Usuario conectado al seguimiento del equipo");
+      } catch (e) { $("#vin-msg").textContent = e.credenciales ? "La clave temporal no coincide." : "No se pudo conectar. Revise la conexión a internet."; }
+    };
+  },
+  async cambiarClave(nueva) {
+    if (!this.ok || !crypto.subtle) return;
+    try {
+      const t = await this.llave(nueva, this.correo, null);
+      await this.rpc("chatbot_cambiar_token", { p_correo: this.correo, p_token: this.token, p_nuevo: t });
+      this.token = t; this.guardarSesion();
+    } catch (e) { console.warn("No se actualizó la clave en el seguimiento", e.message); }
+  },
+
+  pendientes() { try { return JSON.parse(localStorage.getItem(NUBE_PENDIENTES) || "[]"); } catch { return []; } },
+  marcarPendiente(id, si) {
+    const p = new Set(this.pendientes()); si ? p.add(id) : p.delete(id);
+    try { localStorage.setItem(NUBE_PENDIENTES, JSON.stringify([...p])); } catch {}
+  },
+  esMia(run) {
+    if (!run || run.remota || !Auth.user) return false;
+    return !run.usuario || run.usuario.correo === Auth.user.correo;
+  },
+  // cada vez que se guarda una prueba propia, se sube (agrupando cambios seguidos)
+  alGuardar(run) {
+    if (!this.esMia(run) || !run.usuario) return;
+    this.marcarPendiente(run.id, true);
+    if (!this.ok) return;
+    clearTimeout(this.timers[run.id]);
+    this.timers[run.id] = setTimeout(() => this.subir(run.id), 1200);
+  },
+  async subir(id) {
+    const run = await DB.get(id); if (!run) return this.marcarPendiente(id, false);
+    try {
+      const datos = { ...run }; delete datos.remota;
+      await this.rpc("chatbot_guardar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id, p_datos: datos });
+      this.marcarPendiente(id, false);
+    } catch (e) { console.warn("Prueba pendiente de subir", id, e.message); }
+  },
+  async subirPendientes() {
+    const mias = (await DB.all()).filter(r => r.usuario && r.usuario.correo === this.correo && !r.remota).map(r => r.id);
+    for (const id of new Set([...this.pendientes(), ...mias])) await this.subir(id);
+  },
+  alBorrar(id) { if (this.ok) this.rpc("chatbot_borrar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id }).catch(() => {}); },
+  evento(accion, detalle, prueba) {
+    if (!this.ok || accion === "Inicio de sesión") return;
+    this.rpc("chatbot_evento", { p_correo: this.correo, p_token: this.token, p_accion: accion, p_detalle: detalle || "", p_prueba: prueba || "" }).catch(() => {});
+  },
+  equipo() { return this.rpc("chatbot_equipo", { p_correo: this.correo, p_token: this.token }); },
+  prueba(id) { return this.rpc("chatbot_prueba", { p_correo: this.correo, p_token: this.token, p_id: id }); },
+};
