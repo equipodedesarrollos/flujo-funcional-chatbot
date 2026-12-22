@@ -189,7 +189,7 @@ const Nube = {
   // administración y coordinación reciben en su navegador las pruebas del equipo, para que la cobertura,
   // el historial, la validación y los informes cuenten el trabajo de todas las personas
   async sincronizarEquipo() {
-    if (!this.ok || !["Administrador", "Coordinación"].includes(Auth.user?.rol) || this.sincronizando) return 0;
+    if (!this.ok || Auth.user?.rol !== "Administrador" || this.sincronizando) return 0;
     this.sincronizando = true; let n = 0;
     try {
       const d = await this.equipo();
