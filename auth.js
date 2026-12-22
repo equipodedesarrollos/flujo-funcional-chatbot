@@ -80,7 +80,10 @@ const Auth = {
   /* Permisos por rol */
   // Pestañas que ve cada rol; Consulta solo ve el historial, para seguir la gestión de las pruebas
   vistas() {
-    return this.user?.rol === "Consulta" ? ["historial"] : ["ejecutar", "validacion", "historial", "cobertura", "seguimiento", "trazabilidad"];
+    const rol = this.user?.rol;
+    if (rol === "Consulta") return ["historial"];
+    // la cobertura del equipo la ve solo el administrador
+    return ["ejecutar", "validacion", "historial", ...(rol === "Administrador" ? ["cobertura"] : []), "seguimiento", "trazabilidad"];
   },
 
   can(accion, run) {
