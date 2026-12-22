@@ -215,7 +215,8 @@ async function cargarEquipo() {
     const mias = P.filter(p => p.correo === u.correo), cur = mias.find(p => p.estado === "en curso");
     const c = mias.reduce((a, p) => a + (p.cumple || 0), 0), k = mias.reduce((a, p) => a + (p.no_cumple || 0), 0);
     const act = [u.ultimo_ingreso, ultimaDe(u.correo), mias[0] && mias[0].actualizado].filter(Boolean).sort().pop();
-    const estado = !u.ultimo_ingreso ? `<span class="eq-st no">Sin ingresar</span>` : cur ? `<span class="eq-st cur">Probando ${esc(cur.caso || "recorrido libre")}</span>` : mias.length ? `<span class="eq-st ok">Activa</span>` : `<span class="eq-st ing">Ingresó, sin pruebas</span>`;
+    const fallo = (d.bitacora || []).find(x => x.correo === u.correo && x.accion === "Conexión fallida");
+    const estado = !u.ultimo_ingreso ? (fallo ? `<span class="eq-st ing" title="${esc(fallo.detalle || "")}">Intentó conectar · falló</span>` : `<span class="eq-st no">Sin ingresar</span>`) : cur ? `<span class="eq-st cur">Probando ${esc(cur.caso || "recorrido libre")}</span>` : mias.length ? `<span class="eq-st ok">Activa</span>` : `<span class="eq-st ing">Ingresó, sin pruebas</span>`;
     return `<tr><td><b>${esc(u.nombre)}</b><br><span class="muted small">${esc(u.correo)}</span></td><td>${estado}</td>
       <td>${haceCuanto(u.ultimo_ingreso)}</td><td class="h-num">${mias.filter(p => p.estado !== "en curso").length} / ${mias.length}</td>
       <td class="h-num">${mias.reduce((a, p) => a + (p.pasos || 0), 0)}</td><td class="h-num">${c + k ? Math.round(c / (c + k) * 100) + "%" : "—"}</td><td>${haceCuanto(act)}</td></tr>`;
