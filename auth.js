@@ -72,6 +72,7 @@ const Auth = {
 
   async logout() {
     await logEvent("Cierre de sesión", "");
+    Nube.salir();
     this.user = null;
     localStorage.removeItem(SESSION_KEY);
   },
@@ -119,6 +120,7 @@ async function logEvent(accion, detalle, run) {
     prueba: run ? run.id : "", caso: run ? (run.caseId || "libre") : "",
   };
   try { await DB.log.add(e); } catch (err) { console.warn("No se pudo registrar en la bitácora", err); }
+  if (typeof Nube !== "undefined") Nube.evento(accion, detalle, run ? `${run.id} · ${run.caseId || "libre"}` : "");
   return e;
 }
 
@@ -194,7 +196,8 @@ function bindLogin() {
     LOGIN_MSG = "";
     Auth.start(u);
     await logEvent("Inicio de sesión", "");
-    afterLogin();
+    await Nube.conectar(correo, d.clave, u);
+    if (!$("#vincular")) afterLogin();
   };
 }
 
@@ -283,6 +286,7 @@ function pedirCambioClave(obligatorio) {
     u.sal = crypto.getRandomValues(new Uint32Array(3)).join("-");
     u.clave = await hashClave(d.nueva, u.sal); u.debeCambiar = false; u.cambioClave = new Date().toISOString();
     await DB.users.put(u);
+    await Nube.cambiarClave(d.nueva);
     await logEvent("Clave cambiada", obligatorio ? "Reemplazó la clave temporal" : "");
     bloquear(false); closeModal(); toast("Clave guardada"); afterLogin();
   };

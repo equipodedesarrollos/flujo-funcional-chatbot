@@ -116,6 +116,7 @@ async function viewSeguimiento() {
   const kpi = (v, l, s = "") => `<div class="kpi"><b>${v}</b><span>${l}</span>${s ? `<small>${s}</small>` : ""}</div>`;
 
   return `<div class="stack seg">
+    ${["Administrador", "Coordinación"].includes(Auth.user.rol) ? `<section class="card eq" id="equipo-linea"><h2>Equipo en línea</h2><p class="muted">Consultando la actividad del equipo…</p></section>` : ""}
     <section class="card">
       <div class="row"><h2 style="margin:0">Seguimiento de las pruebas funcionales</h2><span class="spacer"></span>
         ${Auth.can("exportar") ? `<button class="btn small" id="seg-csv">Exportar métricas (CSV)</button>` : ""}</div>
@@ -183,7 +184,86 @@ async function viewSeguimiento() {
   </div>`;
 }
 
+/* Equipo en línea: quién ha ingresado, qué está probando y cómo va cada persona */
+let EQ_TIMER = null;
+const haceCuanto = (iso) => {
+  if (!iso) return "Nunca";
+  const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (min < 1) return "Hace un momento"; if (min < 60) return `Hace ${min} min`;
+  const h = Math.round(min / 60); if (h < 24) return `Hace ${h} h`;
+  const d = Math.round(h / 24); return d === 1 ? "Ayer" : `Hace ${d} días`;
+};
+async function cargarEquipo() {
+  const box = $("#equipo-linea"); if (!box) return;
+  clearTimeout(EQ_TIMER);
+  if (!Nube.ok) {
+    box.innerHTML = `<h2>Equipo en línea</h2><p class="muted">Su sesión no está conectada al seguimiento en línea. Salga e ingrese de nuevo para conectarla.</p>`;
+    return;
+  }
+  let d;
+  try { d = await Nube.equipo(); }
+  catch (e) { box.innerHTML = `<h2>Equipo en línea</h2><p class="muted">No se pudo consultar el seguimiento (${esc(e.message)}). Revise la conexión a internet.</p><button class="btn small" id="eq-reintentar">Reintentar</button>`; $("#eq-reintentar").onclick = cargarEquipo; return; }
+  const P = d.pruebas || [], U = (d.usuarios || []).filter(u => u.rol !== "Administrador");
+  const ingresaron = U.filter(u => u.ultimo_ingreso).length;
+  const enCurso = P.filter(p => p.estado === "en curso");
+  const terminadas = P.filter(p => p.estado !== "en curso");
+  const pasos = P.reduce((a, p) => a + (p.pasos || 0), 0);
+  const cumple = P.reduce((a, p) => a + (p.cumple || 0), 0), noc = P.reduce((a, p) => a + (p.no_cumple || 0), 0);
+  const casos = new Set(terminadas.map(p => p.caso).filter(Boolean)).size;
+  const ultimaDe = (correo) => { const b = (d.bitacora || []).find(x => x.correo === correo); return b ? b.cuando : null; };
+  const filaU = (u) => {
+    const mias = P.filter(p => p.correo === u.correo), cur = mias.find(p => p.estado === "en curso");
+    const c = mias.reduce((a, p) => a + (p.cumple || 0), 0), k = mias.reduce((a, p) => a + (p.no_cumple || 0), 0);
+    const act = [u.ultimo_ingreso, ultimaDe(u.correo), mias[0] && mias[0].actualizado].filter(Boolean).sort().pop();
+    const estado = !u.ultimo_ingreso ? `<span class="eq-st no">Sin ingresar</span>` : cur ? `<span class="eq-st cur">Probando ${esc(cur.caso || "recorrido libre")}</span>` : mias.length ? `<span class="eq-st ok">Activa</span>` : `<span class="eq-st ing">Ingresó, sin pruebas</span>`;
+    return `<tr><td><b>${esc(u.nombre)}</b><br><span class="muted small">${esc(u.correo)}</span></td><td>${estado}</td>
+      <td>${haceCuanto(u.ultimo_ingreso)}</td><td class="h-num">${mias.filter(p => p.estado !== "en curso").length} / ${mias.length}</td>
+      <td class="h-num">${mias.reduce((a, p) => a + (p.pasos || 0), 0)}</td><td class="h-num">${c + k ? Math.round(c / (c + k) * 100) + "%" : "—"}</td><td>${haceCuanto(act)}</td></tr>`;
+  };
+  const filaP = (p) => `<tr><td>${fmtDate(p.inicio || p.actualizado)}</td><td>${esc(p.nombre || p.correo)}</td><td><b>${esc(p.caso || "Libre")}</b></td><td>${esc(p.canal || "")}</td>
+    <td>${p.estado === "en curso" ? `<span class="eq-st cur">En curso · ${esc(p.nodo_actual || "")}</span>` : `<span class="res ${p.resultado === "Pasa" ? "ok" : p.resultado ? "ko" : ""}">${esc(p.resultado || p.estado || "")}</span>`}</td>
+    <td class="h-num">${p.pasos} <span class="muted small">(${p.cumple} cumplen · ${p.no_cumple} no)</span></td><td>${haceCuanto(p.actualizado)}</td>
+    <td class="h-acts"><button class="btn small" data-eqver="${esc(p.id)}">Ver</button></td></tr>`;
+  const ordenU = [...U].sort((a, b) => (b.ultimo_ingreso || "").localeCompare(a.ultimo_ingreso || ""));
+  box.innerHTML = `
+    <div class="row" style="align-items:center"><h2 style="margin:0">Equipo en línea</h2><span class="spacer"></span>
+      <span class="muted small">Actualizado ${new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>
+      <button class="btn small" id="eq-traer" title="Copia las pruebas del equipo al historial de este navegador">Traer al historial</button>
+      <button class="btn small" id="eq-actualizar">Actualizar</button></div>
+    <p class="muted">Lo que registra cada persona del equipo, desde cualquier navegador. Se actualiza cada minuto.</p>
+    <div class="kpis sk">
+      <div class="kpi"><b>${ingresaron} de ${U.length}</b><span>personas han ingresado</span></div>
+      <div class="kpi"><b>${enCurso.length}</b><span>pruebas en curso</span></div>
+      <div class="kpi"><b>${terminadas.length}</b><span>pruebas terminadas</span></div>
+      <div class="kpi"><b>${casos}</b><span>casos del plan probados</span><small>de ${CASES.length}</small></div>
+      <div class="kpi"><b>${pasos}</b><span>pasos registrados</span></div>
+      <div class="kpi"><b>${cumple + noc ? Math.round(cumple / (cumple + noc) * 100) + "%" : "—"}</b><span>de los pasos cumplen</span></div>
+    </div>
+    <h3>Personas</h3>
+    <div class="tbl-wrap"><table class="eq-tabla"><thead><tr><th>Persona</th><th>Estado</th><th>Último ingreso</th><th>Terminadas / total</th><th>Pasos</th><th>Cumple</th><th>Última actividad</th></tr></thead>
+      <tbody>${ordenU.map(filaU).join("")}</tbody></table></div>
+    <h3>Pruebas del equipo</h3>
+    ${P.length ? `<div class="tbl-wrap"><table class="eq-tabla"><thead><tr><th>Inicio</th><th>Persona</th><th>Caso</th><th>Canal</th><th>Estado</th><th>Pasos</th><th>Actualizada</th><th></th></tr></thead>
+      <tbody>${P.slice(0, 60).map(filaP).join("")}</tbody></table></div>` : `<p class="muted">Todavía nadie ha registrado pruebas.</p>`}
+    <details class="eq-bit"><summary>Actividad reciente (${Math.min((d.bitacora || []).length, 40)})</summary>
+      <ul>${(d.bitacora || []).slice(0, 40).map(b => `<li><span>${haceCuanto(b.cuando)}</span><b>${esc(b.nombre || b.correo || "")}</b> ${esc(b.accion)}${b.detalle ? ` · <span class="muted">${esc(b.detalle)}</span>` : ""}</li>`).join("")}</ul></details>`;
+  const traer = async (id) => { const datos = await Nube.prueba(id); if (datos) { const loc = await DB.get(id); if (!loc || loc.remota) await DB.put({ ...datos, remota: true }); } return datos; };
+  $$("[data-eqver]").forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = "…";
+    try { const r = await traer(b.dataset.eqver); if (r) detail(await DB.get(b.dataset.eqver)); } catch (e) { toast("No se pudo abrir la prueba"); }
+    b.disabled = false; b.textContent = "Ver";
+  });
+  $("#eq-actualizar").onclick = cargarEquipo;
+  $("#eq-traer").onclick = async () => {
+    const btn = $("#eq-traer"); btn.disabled = true; btn.textContent = "Trayendo…";
+    let n = 0; for (const p of P) { try { if (await traer(p.id)) n++; } catch {} }
+    toast(`${n} prueba${n === 1 ? "" : "s"} del equipo en el historial`); btn.disabled = false; btn.textContent = "Traer al historial";
+  };
+  EQ_TIMER = setTimeout(() => { if (VIEW === "seguimiento") cargarEquipo(); }, 60000);
+}
+
 function bindSeguimiento() {
+  cargarEquipo();
   const upd = () => {
     SEG_FILTRO = { arbol: $("#sf-arbol").value, canal: $("#sf-canal").value, persona: $("#sf-persona").value, desde: $("#sf-desde").value, hasta: $("#sf-hasta").value };
     const y = window.scrollY; render().then(() => window.scrollTo(0, y));
