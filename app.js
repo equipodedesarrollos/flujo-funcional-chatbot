@@ -336,10 +336,11 @@ function runBar(finished) {
       <div class="rb-head"><span>${finished ? "Recorrido terminado" : `Paso ${RUN.steps.length + 1} · ${esc(stageName(RUN.current) || "")}`}</span>
         ${pctRuta !== null ? `<b>${pctRuta}% de la ruta del caso</b>` : `<b>Recorrido libre</b>`}
         ${flags.map(f => `<span class="flag">${FLAG_LABELS[f] || f}</span>`).join("")}</div>
-      <div class="rb-chips">${chips.map((id, i) => `${i ? "<i>›</i>" : ""}<span class="pc ${!finished && id === RUN.current ? "cur" : visited[id] || ""}">${id}</span>`).join("")}</div>
+      <div class="rb-chips">${chips.map((id, i) => { const k = RUN.steps.map(s => s.nodeId).lastIndexOf(id); const cls = `pc ${!finished && id === RUN.current ? "cur" : visited[id] || ""}`;
+        return `${i ? "<i>›</i>" : ""}${k >= 0 && (finished || id !== RUN.current) ? `<button type="button" class="${cls}" data-volver="${k}" title="Volver a ${id} para revisarlo">${id}</button>` : `<span class="${cls}">${id}</span>`}`; }).join("")}</div>
     </div>
     <div class="rb-k" >${conteos(st)}</div>
-    <button class="btn small rb-new" id="new-run">+ Nueva</button>
+    <div class="rb-btns">${!finished ? `<button class="btn small rb-corr" id="btn-corregir" title="Cambiar caso, canal, versión, ambiente u hora">Corregir datos</button>` : ""}<button class="btn small rb-new" id="new-run">+ Nueva</button></div>
   </div>
   <div id="case-detail" class="${RUN._showCase ? "" : "hidden"}">${caseBox(c)}</div>`;
 }
@@ -366,7 +367,7 @@ function viewRun() {
   } else {
     answerHtml = `<div class="opts">${node.opts.map(o => {
       const sel = d.selected.includes(o.label);
-      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}"><kbd class="okey">${node.opts.indexOf(o) + 1}</kbd>${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
+      return `<button class="opt ${sel ? "sel" : ""}" data-opt="${esc(o.label)}">${node.multi ? `<i class="chk">${sel ? "✓" : ""}</i>` : ""}${esc(o.label)}${node.multi ? "" : `<small>→ ${node.redirect ? "según el perfil de N3" : o.to}</small>`}</button>`;
     }).join("")}</div>
     ${node.multi ? `<p class="muted small">Puede elegir varias · ${esc(node.rutaTexto)}</p>` : ""}`;
   }
@@ -379,8 +380,14 @@ function viewRun() {
       <div class="node-head">
         <span class="node-id">${RUN.current}</span>
         <div><div class="node-name">${esc(node.nombre)}</div><div class="muted small">${esc(node.tipo)} · ${esc(stageName(RUN.current))}</div></div>
-        <span class="atajos" title="Atajos de teclado: 1 a 9 elige la respuesta, C marca cumple, N marca no cumple y Enter guarda">Atajos <kbd>1–9</kbd> <kbd>C</kbd> <kbd>N</kbd> <kbd>Enter</kbd></span>
       </div>
+      ${(() => { const c = findCase(RUN.caseId); if (!c) return "";
+        return `<div class="que-prueba">
+          <p class="qp-tit">Lo que dice la prueba ${c.id}${c.prioridad === "Crítica" ? ` <i class="pk-crit">Crítica</i>` : ""}</p>
+          <p><b>Qué hacer:</b> ${esc(c.pasos)}</p>
+          <p><b>Resultado esperado:</b> ${esc(c.esperado)}</p>
+          ${c.datos ? `<p class="muted small"><b>Datos a verificar:</b> ${esc(c.datos)}</p>` : ""}
+        </div>`; })()}
       <div class="chat-bot">
         <span class="bubble-lbl">Texto que debe mostrar el bot en ${RUN.current}</span>
         <div class="bubble">${esc(node.msg)}</div>
@@ -393,9 +400,7 @@ function viewRun() {
       <div class="stepblock">
         <div class="section-title"><span>1</span>¿Qué respondió en el chatbot?</div>
         ${answerHtml}
-        <details class="rules-d" ${d.rule ? "open" : ""}><summary>Usar una regla global (SALIR, burla o acoso, señales de riesgo)</summary>
-          <div class="rules">${GLOBAL_RULES.map(r => `<button class="rule ${d.rule === r.id ? "sel" : ""}" data-rule="${r.id}" title="${esc(r.desc)}">${esc(r.label)} <small>→ ${r.to}</small></button>`).join("")}</div>
-        </details>
+        <p class="cambiar-hint">Puede cambiar la respuesta o la evaluación las veces que necesite antes de guardar: toque otra opción, o la misma para quitarla.</p>
         <div class="expected ${exp ? "" : "pending"}"><span>Según el árbol, el bot debe ir a</span><b>${exp ? esc(nodeLabel(exp)) : "—"}</b>
           ${exp && NODES[exp] && NODES[exp].msg ? `<div class="exp-msg"><small>Y debe mostrar este texto</small>«${esc(NODES[exp].msg)}»</div>` : ""}</div>
       </div>
@@ -426,11 +431,11 @@ function viewRun() {
       </div>
 
       <div class="stepblock">
-        <details class="node-hist"><summary>Pruebas y comentarios de ${RUN.current} en el flujo</summary>${nodeHistory(RUN.current)}</details>
+        ${Auth.user && Auth.user.rol === "Administrador" ? `<details class="node-hist"><summary>Pruebas y comentarios de ${RUN.current} en el flujo</summary>${nodeHistory(RUN.current)}</details>` : ""}
       </div>
 
       <div class="actions sticky-actions">
-        <button class="btn ghost" id="btn-undo" ${RUN.steps.length ? "" : "disabled"}>Deshacer</button>
+        ${RUN.steps.length ? `<button class="btn ghost" id="btn-undo">Deshacer paso</button>` : `<button class="btn ghost" id="btn-cancelar" title="Descarta esta prueba y vuelve a elegir el caso">Deshacer prueba</button>`}
         <button class="btn ghost danger" id="btn-end">Terminar aquí</button>
         <span class="spacer"></span>
         <button class="btn primary big" id="btn-next">Guardar y continuar →</button>
@@ -709,12 +714,12 @@ function bindView() {
         DRAFT.selected = DRAFT.selected.includes(v) ? DRAFT.selected.filter(x => x !== v) : [...DRAFT.selected, v];
         if (v === "Omitir" || v === "No") DRAFT.selected = DRAFT.selected.includes(v) ? [v] : DRAFT.selected;
         else DRAFT.selected = DRAFT.selected.filter(x => x !== "Omitir" && !(RUN.current === "N8a" && x === "No"));
-      } else DRAFT.selected = [v];
+      } else DRAFT.selected = DRAFT.selected.length === 1 && DRAFT.selected[0] === v ? [] : [v];
       render();
     });
     $$("[data-q]").forEach(b => b.onclick = () => { saveDraftFields(); DRAFT.rule = null; DRAFT.answers[b.dataset.q] = b.dataset.a; render(); });
     $$("[data-rule]").forEach(b => b.onclick = () => { saveDraftFields(); DRAFT.rule = DRAFT.rule === b.dataset.rule ? null : b.dataset.rule; render(); });
-    $$("[data-v]").forEach(b => b.onclick = () => { saveDraftFields(); DRAFT.verdict = b.dataset.v; render(); });
+    $$("[data-v]").forEach(b => b.onclick = () => { saveDraftFields(); DRAFT.verdict = DRAFT.verdict === b.dataset.v ? null : b.dataset.v; render(); });
 
     const file = $("#file");
     if (file) {
@@ -735,7 +740,7 @@ function bindView() {
     if (next) next.onclick = async () => {
       saveDraftFields();
       const exp = expectedNext(RUN.current, DRAFT, RUN);
-      if (!exp) return toast("Elija la respuesta usada en el chatbot (o una regla global).");
+      if (!exp) return toast("Elija la respuesta usada en el chatbot.");
       if (!DRAFT.verdict) return toast("Marque si el bot cumple o no cumple.");
       if (DRAFT.verdict === "No cumple" && !DRAFT.shots.length && !await ask("Marcó «No cumple» sin pantallazo. ¿Continuar sin evidencia?")) return;
       const node = NODES[RUN.current];
@@ -758,15 +763,25 @@ function bindView() {
       window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    const undo = $("#btn-undo");
-    if (undo) undo.onclick = async () => {
-      const last = RUN.steps.pop(); if (!last) return;
+    // deshace el último paso y lo deja abierto para corregirlo
+    const deshacerUno = () => {
+      const last = RUN.steps.pop(); if (!last) return null;
       logEvent("Paso deshecho", `Paso ${RUN.steps.length + 1} · ${last.nodeId}`, RUN);
       RUN.flags = last.prevFlags; RUN.prioridad = last.prevPrio;
       RUN.current = last.nodeId; RUN.result = null;
       DRAFT = { ...last }; delete DRAFT.expected; delete DRAFT.nextUsed; delete DRAFT.prevFlags; delete DRAFT.prevPrio;
-      await persist(); render();
+      return last;
     };
+    const undo = $("#btn-undo");
+    if (undo) undo.onclick = async () => { if (deshacerUno()) { await persist(); render(); } };
+    // volver a un paso ya registrado para revisarlo: los pasos posteriores se vuelven a registrar
+    $$("[data-volver]").forEach(b => b.onclick = async () => {
+      const idx = +b.dataset.volver, st = RUN.steps[idx]; if (!st) return;
+      const despues = RUN.steps.length - idx - 1;
+      if (despues > 0 && !await ask(`¿Volver a ${st.nodeId} para revisarlo? ${despues === 1 ? "El paso registrado después se quita" : `Los ${despues} pasos registrados después se quitan`} y se vuelven a registrar desde ahí.`)) return;
+      while (RUN.steps.length > idx) deshacerUno();
+      await persist(); render(); window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
     const end = $("#btn-end");
     if (end) end.onclick = async () => {
@@ -840,6 +855,44 @@ function bindView() {
     saveDraftFields(); await persist();
     RUN = null; DRAFT = null; VIEW = "ejecutar"; render();
     toast("La prueba anterior quedó guardada «en curso» en el Historial");
+  };
+  // deshacer al iniciar: sin pasos registrados, la prueba se descarta y se vuelve a elegir
+  const cx = $("#btn-cancelar"); if (cx) cx.onclick = async () => {
+    if (!await ask("¿Deshacer esta prueba y volver a elegir el caso? Todavía no tiene pasos registrados.")) return;
+    logEvent("Prueba deshecha al iniciar", RUN.caseId || "Recorrido libre", RUN);
+    await DB.del(RUN.id); RUN = null; DRAFT = null; VIEW = "ejecutar"; render();
+  };
+  // corregir los datos con que se inició la prueba
+  const cg = $("#btn-corregir"); if (cg) cg.onclick = () => {
+    const sinPasos = !RUN.steps.length;
+    modal(`<h3>Corregir datos de la prueba</h3>
+      <form id="corregir" class="form">
+        ${sinPasos ? `<label class="f full">Caso del plan <select name="caseId"><option value="">Recorrido libre</option>${CASES.map(c => `<option value="${c.id}" ${c.id === RUN.caseId ? "selected" : ""}>${c.id} · ${esc(c.pasos.slice(0, 70))}</option>`).join("")}</select></label>`
+          : `<p class="muted small full">El caso ya no se puede cambiar porque hay pasos registrados. Si lo necesita, deshaga los pasos primero.</p>`}
+        <label class="f">Canal <select name="canal">${CANALES.map(c => `<option ${c === RUN.canal ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+        <label class="f">Versión del bot <select name="version">${VERSIONES_BOT.map(v => `<option ${v === RUN.version ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <label class="f">Ambiente <select name="ambiente">${AMBIENTES.map(a => `<option ${a === RUN.ambiente ? "selected" : ""}>${a}</option>`).join("")}</select></label>
+        <label class="f">Hora de la prueba <input name="hora" type="time" value="${esc(RUN.hora || horaActual())}"></label>
+        <label class="f full ${RUN.canal === "Página web" ? "" : "hidden"}" id="cg-url">Dirección de la página <input name="url" type="url" value="${esc(RUN.url || "")}" placeholder="https://..."></label>
+        <div class="full row"><button class="btn primary" type="submit">Guardar cambios</button></div>
+      </form>`);
+    const f = $("#corregir");
+    f.canal.onchange = () => $("#cg-url").classList.toggle("hidden", f.canal.value !== "Página web");
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      if (v.canal === "Página web" && !/^https?:\/\//i.test((v.url || "").trim())) return toast("Escriba la dirección de la página donde está el chatbot.");
+      const antes = `${RUN.caseId || "libre"} · ${RUN.canal} · ${RUN.version} · ${RUN.ambiente} · ${RUN.hora || ""}`;
+      if (sinPasos && "caseId" in v && v.caseId !== (RUN.caseId || "")) {
+        RUN.caseId = v.caseId || null;
+        const c = findCase(RUN.caseId);
+        const first = c && c.ruta.split(/[ >/]+/).find(t => NODES[t]);
+        if (first) { RUN.current = first; DRAFT = newDraft(first); }
+      }
+      Object.assign(RUN, { canal: v.canal, version: v.version, ambiente: v.ambiente, hora: v.hora, url: v.canal === "Página web" ? v.url.trim() : "" });
+      logEvent("Datos de la prueba corregidos", `${antes} → ${RUN.caseId || "libre"} · ${RUN.canal} · ${RUN.version} · ${RUN.ambiente} · ${RUN.hora}`, RUN);
+      await persist(); closeModal(); render(); toast("Datos corregidos");
+    };
   };
   const tc = $("#toggle-case"); if (tc) tc.onclick = () => { RUN._showCase = !RUN._showCase; $("#case-detail").classList.toggle("hidden"); tc.textContent = RUN._showCase ? "ocultar" : "ver detalle"; };
 }
@@ -926,17 +979,6 @@ $(".modal-close").onclick = closeModal;
 $("#modal").onclick = (e) => { if (e.target.id === "modal") closeModal(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
-/* Atajos al ejecutar una prueba: 1–9 elige la respuesta, C/N marca el resultado y Enter guarda */
-document.addEventListener("keydown", (e) => {
-  if (VIEW !== "ejecutar" || !RUN || RUN.current === "FIN" || !$("#btn-next")) return;
-  if (!$("#modal").classList.contains("hidden") || e.altKey || e.metaKey) return;
-  const enCampo = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-  if (e.key === "Enter" && (!enCampo || e.ctrlKey)) { e.preventDefault(); $("#btn-next").click(); return; }
-  if (enCampo || e.ctrlKey) return;
-  if (/^[1-9]$/.test(e.key)) { const b = $$("[data-opt]")[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } }
-  else if (e.key.toLowerCase() === "c") { e.preventDefault(); $("[data-v='Cumple']")?.click(); }
-  else if (e.key.toLowerCase() === "n") { e.preventDefault(); $("[data-v='No cumple']")?.click(); }
-});
 
 /* Limpieza única al instalar esta versión: deja el sistema vacío para diligenciar de nuevo */
 const APP_RESET = "salvia-reset-2026-11-25b";
