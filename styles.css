@@ -1209,3 +1209,5 @@ button.pc:hover { outline: 2px solid var(--amarillo); outline-offset: 1px; }
 .eq-bit li { font-size: 13px; padding: 7px 0; border-bottom: 1px solid var(--lila-2); }
 .eq-bit li span:first-child { display: inline-block; min-width: 110px; color: var(--gris); font-size: 12px; }
 @media (max-width: 760px) { .eq .row { flex-wrap: wrap; } .eq-bit li span:first-child { display: block; } }
+.btn.nube-off { background: #fff7d6; border-color: #e6c200; color: #6b5000; }
+@media (max-width: 760px) { .btn.nube-off { font-size: 11px; padding: 5px 8px; } }

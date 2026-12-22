@@ -297,6 +297,7 @@ function userBox() {
   if (!u) return "";
   return `<div class="userbox"><span class="ub-ico">${esc((u.nombre || "?").trim()[0].toUpperCase())}</span>
     <span class="ub-txt"><b>${esc(u.nombre)}</b><small>${esc(u.rol)}</small></span>
+    ${u.correo && typeof Nube !== "undefined" && !Nube.ok ? `<button class="btn small nube-off" id="nube-conectar" title="Sus pruebas todavía no llegan al seguimiento del equipo">Sin conexión al seguimiento · Conectar</button>` : ""}
     ${u.correo ? `<button class="btn small" id="mi-clave" title="Cambiar mi clave">Clave</button>` : ""}<button class="btn small" id="logout">Salir</button></div>`;
 }
 

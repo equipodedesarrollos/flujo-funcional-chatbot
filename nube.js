@@ -55,8 +55,10 @@ const Nube = {
     } catch (e) {
       this.ok = false;
       // quien ya había creado su clave personal antes de existir el seguimiento la vincula una vez con su clave temporal
-      if (e.credenciales && u && !u.debeCambiar) return this.pedirVinculo(correo, u);
-      console.warn("Seguimiento en línea no disponible", e.message);
+      if (e.credenciales && u && !u.debeCambiar) { this.avisarFallo(correo, "Clave del seguimiento no coincide (se pidió la clave temporal)"); return this.pedirVinculo(correo, u); }
+      this.avisarFallo(correo, e.credenciales ? "Clave del seguimiento no coincide" : "Sin conexión: " + e.message);
+      this.ultimoError = e.credenciales ? "La clave no coincide con la registrada en el seguimiento. Avise a administración." : "No hay conexión con el seguimiento. Puede ser la red o un bloqueo de la entidad; use Historial → «Descargar mis pruebas» y envíe el archivo a administración.";
+      if (typeof toast === "function") toast("Sus pruebas no se están enviando al seguimiento del equipo. " + this.ultimoError);
     }
   },
   pedirVinculo(correo, u) {
@@ -75,7 +77,7 @@ const Nube = {
         await this.rpc("chatbot_cambiar_token", { p_correo: correo, p_token: temporal, p_nuevo: this.token });
         await this.rpc("chatbot_ingreso", { p_correo: correo, p_token: this.token });
         this.ok = true; this.guardarSesion(); this.subirPendientes();
-        closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo");
+        closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo"); render();
         if (typeof afterLogin === "function" && !RUN) afterLogin();
       } catch (e) { $("#vin-msg").textContent = e.credenciales ? "La clave temporal no coincide." : "No se pudo conectar. Revise la conexión a internet."; }
     };
@@ -128,9 +130,11 @@ const Nube = {
     return n;
   },
   // quien ya tenía la sesión abierta antes de existir el seguimiento se conecta una vez con su clave
-  pedirConexion() {
-    if (this.ok || !Auth.user || !crypto.subtle || $("#modal:not(.hidden)")) return;
-    try { if (sessionStorage.getItem("salvia-nube-luego")) return; } catch {}
+  avisarFallo(correo, motivo) { this.rpc("chatbot_intento", { p_correo: correo, p_motivo: `${motivo} · ${navigator.userAgent.slice(0, 120)}` }).catch(() => {}); },
+  pedirConexion(forzar) {
+    if (this.ok || !Auth.user || $("#modal:not(.hidden)")) return;
+    if (!crypto.subtle) return toast("Este navegador no permite conectar el seguimiento. Abra la plataforma con https:// en Chrome o Edge.");
+    try { if (!forzar && sessionStorage.getItem("salvia-nube-luego")) return; } catch {}
     modal(`<form id="conectar-nube" class="form" style="max-width:440px">
       <h2 class="full" style="margin:0">Conecte su usuario al seguimiento</h2>
       <p class="muted full" style="margin:0">Administración ya puede ver el avance del equipo. Escriba su clave de ingreso una sola vez para enviar las pruebas que ya hizo en este navegador.</p>
@@ -147,8 +151,8 @@ const Nube = {
       btn.disabled = true; btn.textContent = "Conectando…";
       await this.conectar(u.correo, clave, u);
       if ($("#vincular")) return;  // pidió la clave temporal
-      if (!this.ok) { btn.disabled = false; btn.textContent = "Conectar"; return msg.textContent = "No se pudo conectar. Revise la conexión a internet."; }
-      closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo");
+      if (!this.ok) { btn.disabled = false; btn.textContent = "Conectar"; return msg.textContent = this.ultimoError || "No se pudo conectar. Revise la conexión a internet."; }
+      closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo"); render();
     };
   },
   async subirDeRespaldo(pruebas) {

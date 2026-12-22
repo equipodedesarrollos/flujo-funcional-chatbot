@@ -133,6 +133,7 @@ async function render() {
   if (!Auth.user) { app.innerHTML = viewLogin(); bindLogin(); return; }
   Auth.touch();
   const mc = $("#mi-clave"); if (mc) mc.onclick = () => pedirCambioClave(false);
+  const nc = $("#nube-conectar"); if (nc) nc.onclick = () => Nube.pedirConexion(true);
   const lo = $("#logout"); if (lo) lo.onclick = async () => { saveDraftFields(); if (RUN) await persist(); await Auth.logout(); RUN = null; DRAFT = null; render(); };
   const vistas = Auth.vistas();
   if (!vistas.includes(VIEW)) VIEW = vistas[0];
