@@ -53,6 +53,7 @@ const Nube = {
       this.correo = correo; this.token = await this.llave(clave, correo, u);
       await this.rpc("chatbot_ingreso", { p_correo: correo, p_token: this.token });
       this.ok = true; this.guardarSesion(); this.subirPendientes(); this.visitaLuego();
+      if (typeof traerEquipo === "function") setTimeout(traerEquipo, 800);
     } catch (e) {
       this.ok = false;
       // quien ya había creado su clave personal antes de existir el seguimiento la vincula una vez con su clave temporal
@@ -185,6 +186,26 @@ const Nube = {
   },
   visitaLuego() { clearTimeout(this.timers.visita); this.timers.visita = setTimeout(() => this.reportarVisita(), 5000); },
   recuperada(id, navegador) { return this.rpc("chatbot_recuperada", { p_correo: this.correo, p_token: this.token, p_id: id, p_navegador: navegador }); },
+  // administración y coordinación reciben en su navegador las pruebas del equipo, para que la cobertura,
+  // el historial, la validación y los informes cuenten el trabajo de todas las personas
+  async sincronizarEquipo() {
+    if (!this.ok || !["Administrador", "Coordinación"].includes(Auth.user?.rol) || this.sincronizando) return 0;
+    this.sincronizando = true; let n = 0;
+    try {
+      const d = await this.equipo();
+      let vistos = {}; try { vistos = JSON.parse(localStorage.getItem("salvia-nube-sync") || "{}"); } catch {}
+      for (const p of d.pruebas || []) {
+        const local = await DB.get(p.id);
+        if (local && !local.remota) continue;            // la copia propia de este navegador manda
+        if (local && vistos[p.id] === p.actualizado) continue;
+        const datos = await this.prueba(p.id);
+        if (datos) { await DB.put({ ...datos, remota: true }); vistos[p.id] = p.actualizado; n++; }
+      }
+      try { localStorage.setItem("salvia-nube-sync", JSON.stringify(vistos)); } catch {}
+    } catch (e) { console.warn("No se pudo traer las pruebas del equipo", e.message); }
+    this.sincronizando = false;
+    return n;
+  },
   alBorrar(id) { if (this.ok) this.rpc("chatbot_borrar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id }).catch(() => {}); },
   evento(accion, detalle, prueba) {
     if (!this.ok || accion === "Inicio de sesión") return;
