@@ -231,7 +231,7 @@ async function cargarEquipo() {
       <span class="muted small">Actualizado ${new Date().toLocaleTimeString("es-CO", { hour: "numeric", minute: "2-digit" })}</span>
       <button class="btn small" id="eq-traer" title="Copia las pruebas del equipo al historial de este navegador">Traer al historial</button>
       <button class="btn small" id="eq-actualizar">Actualizar</button></div>
-    <p class="muted">Lo que registra cada persona del equipo, desde cualquier navegador. Se actualiza cada minuto.</p>
+    <p class="muted">Lo que registra cada persona del equipo, desde cualquier navegador. Se actualiza solo cada 20 segundos.</p>
     <div class="kpis sk">
       <div class="kpi"><b>${ingresaron} de ${U.length}</b><span>personas han ingresado</span></div>
       <div class="kpi"><b>${enCurso.length}</b><span>pruebas en curso</span></div>
@@ -281,7 +281,7 @@ async function cargarEquipo() {
     let n = 0; for (const p of P) { try { if (await traer(p.id)) n++; } catch {} }
     toast(`${n} prueba${n === 1 ? "" : "s"} del equipo en el historial`); btn.disabled = false; btn.textContent = "Traer al historial";
   };
-  EQ_TIMER = setTimeout(() => { if (VIEW === "seguimiento") cargarEquipo(); }, 60000);
+  EQ_TIMER = setTimeout(() => { if (VIEW === "seguimiento" && !document.hidden && $("#modal").classList.contains("hidden")) cargarEquipo(); else EQ_TIMER = setTimeout(cargarEquipo, 20000); }, 20000);
 }
 
 const navCorto = (ua = "") => {
