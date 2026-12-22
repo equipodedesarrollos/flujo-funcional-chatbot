@@ -35,6 +35,13 @@ async function asegurarAdmin() {
   } catch (e) { console.warn("No se pudo actualizar el correo del administrador", e); }
   try { if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...ADMIN_INICIAL, creado: new Date().toISOString(), activo: true }); }
   catch (e) { console.warn("No se pudo crear el administrador inicial", e); }
+  // usuarios fijos del equipo: se crean si faltan y nunca se reemplaza una clave personal ya creada
+  try {
+    for (const u of (typeof USUARIOS_EQUIPO !== "undefined" ? USUARIOS_EQUIPO : [])) {
+      const prev = await DB.users.get(u.correo);
+      if (!prev || (prev.debeCambiar && (prev.emitido || 0) < u.emitido)) await DB.users.put({ ...u, debeCambiar: true, activo: prev ? prev.activo !== false : true, creado: prev?.creado || new Date().toISOString() });
+    }
+  } catch (e) { console.warn("No se pudieron cargar los usuarios del equipo", e); }
 }
 const SESSION_KEY = "salvia-sesion";
 const SESSION_HORAS = 12;
@@ -307,7 +314,7 @@ async function viewTrazabilidad() {
 
   return `<div class="stack">
     ${Auth.can("admin") ? `<section class="card" id="usuarios"><h3>Usuarios</h3>
-      <p class="muted">Cree aquí el usuario de cada persona. La app genera una <b>clave temporal</b> y un <b>enlace de acceso</b>; entrégueselos por un canal seguro. La persona abre el enlace en el navegador donde va a trabajar, ingresa y crea su clave personal.</p>
+      <p class="muted">Cree aquí el usuario de cada persona. La app genera una <b>clave temporal</b> y un <b>enlace de acceso</b>; entrégueselos por un canal seguro. La persona abre el enlace en el navegador donde va a trabajar, ingresa y crea su clave personal. Los 14 usuarios del equipo de pruebas ya vienen incluidos en la plataforma y existen en cualquier navegador; un usuario nuevo creado aquí queda solo en este navegador hasta que se agregue a la plataforma.</p>
       <form id="nuevo-usuario" class="form nu-form">
         <label class="f">Nombre completo <input name="nombre" required></label>
         <label class="f">Correo <input name="correo" type="email" required></label>
