@@ -1,0 +1,19 @@
+/* Equipo de pruebas: usuarios que existen en cualquier navegador sin necesidad de enlace.
+   Cada uno entra con su correo y la clave temporal que le entregó el administrador, y al primer
+   ingreso crea su clave personal. Aquí solo se guarda el hash de la clave temporal, nunca la clave. */
+const USUARIOS_EQUIPO = [
+  {"correo": "profgc05@salvia.gov.co", "nombre": "Nathalia Pineda Castañeda", "rol": "Tester", "sal": "2718627428-2997913627-3492399279", "clave": "pbkdf2:a673545bd80f4ef1a14820aa314a12b84c016e2b1b9b462550aea15cd6b31f77", "emitido": 1797949154890},
+  {"correo": "profgc04@salvia.gov.co", "nombre": "Dina Luz Riaño Cárdenas", "rol": "Tester", "sal": "482866492-3654738386-2349288356", "clave": "pbkdf2:051f3159067d72f220f544a7f718737e1665b945b98ca15773e7630547780886", "emitido": 1797949187714},
+  {"correo": "coordtecnicacm@salvia.gov.co", "nombre": "María Teresa Bernal Saavedra", "rol": "Tester", "sal": "4024934914-3440216299-278233856", "clave": "pbkdf2:756fa4b5078effb1d3d1c5f56ff7e6e57f11cd061fc41c46c2ad08ecf35a1600", "emitido": 1797888393552},
+  {"correo": "tecnicocm08@salvia.gov.co", "nombre": "Nikita Simonne Dupuis Vargas Latorre", "rol": "Tester", "sal": "2439450663-563366969-4268617909", "clave": "pbkdf2:e7b32227fb926920660a87ce217e2f467b29156285759c801f318073453a1c4f", "emitido": 1797888472508},
+  {"correo": "profcalidad01@salvia.gov.co", "nombre": "Wendy Vanessa Bedoya Triana", "rol": "Tester", "sal": "3165511870-3051675944-1134680476", "clave": "pbkdf2:e9199e0a03a6c8edf07f869bacaa4d8f40853f73a4ce191becd7fb7162225099", "emitido": 1797889217754},
+  {"correo": "desarrollo05@salvia.gov.co", "nombre": "Juan Guillermo Velasco Ahumada", "rol": "Tester", "sal": "1162840972-1359471101-1304222792", "clave": "pbkdf2:9ac1a387db43b3ca9a04e5b45e06d1ead619a0b2377416ea88737e319c48c8f1", "emitido": 1797951093026},
+  {"correo": "gestorcm01@salvia.gov.co", "nombre": "Sara Ramírez Cadavid", "rol": "Tester", "sal": "1506195212-3158160623-1538535775", "clave": "pbkdf2:c43b1066633c0238320268c7c7d05c5e866c612a14630a19350a50991f46eeea", "emitido": 1797890585460},
+  {"correo": "gestorcm02@salvia.gov.co", "nombre": "Lizeth Yojanna Ramírez Valles", "rol": "Tester", "sal": "639206777-1597736410-779466015", "clave": "pbkdf2:e8f28086ff5d97dbde0ccb9c184b2542166166a9db5cd38a41be96e8fff1040a", "emitido": 1797890663421},
+  {"correo": "comunicaciones02@salvia.gov.co", "nombre": "Sebastián Peña Robayo", "rol": "Tester", "sal": "1532467555-3832371193-56508748", "clave": "pbkdf2:1b6ccb26711e86b0477e8edc5c17a9f7c3509b523ea8d4f62398649d31426e1d", "emitido": 1797949247436},
+  {"correo": "desarrollo01@salvia.gov.co", "nombre": "Luis Alejandro Niño Herrera", "rol": "Tester", "sal": "3348496445-3078957593-2433999598", "clave": "pbkdf2:642782216a2ebd1eb85d5ad3fd3461de89f898b8990f503a7017116192a06a64", "emitido": 1797949369082},
+  {"correo": "desarrollo02@salvia.gov.co", "nombre": "Diana Alejandra Hernández Roa", "rol": "Tester", "sal": "3850674223-2006692833-2595799979", "clave": "pbkdf2:20dcdb3d99ae479f7eefd797bc541c19c5e5724467a4889bf05a28eb1f897757", "emitido": 1797949387207},
+  {"correo": "desarrollo03@salvia.gov.co", "nombre": "Julián David Romero Baquero", "rol": "Tester", "sal": "702365617-607928735-4099408646", "clave": "pbkdf2:46bdc1df0538eb5f077fbd77f584d9da4b8499b6071e63e4593129ef9ee4bd9f", "emitido": 1797949419151},
+  {"correo": "desarrollo04@salvia.gov.co", "nombre": "Santiago Moreno Gentil", "rol": "Tester", "sal": "1595113796-1033588567-3327362765", "clave": "pbkdf2:42c80a4463ccc053884014df683ba9e200c3777d342c702a939519706b298761", "emitido": 1797949456185},
+  {"correo": "salviatecnologias@fonigualdad.gov.co", "nombre": "Juan Sebastián Salamanca Gómez", "rol": "Tester", "sal": "1723218846-2087203174-3300148846", "clave": "pbkdf2:d370af9d1039bc776be34cfa664dea31755397739246cd41805b43a1e4e3927c", "emitido": 1797949513696}
+];
