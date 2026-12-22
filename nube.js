@@ -52,7 +52,7 @@ const Nube = {
     try {
       this.correo = correo; this.token = await this.llave(clave, correo, u);
       await this.rpc("chatbot_ingreso", { p_correo: correo, p_token: this.token });
-      this.ok = true; this.guardarSesion(); this.subirPendientes();
+      this.ok = true; this.guardarSesion(); this.subirPendientes(); this.visitaLuego();
     } catch (e) {
       this.ok = false;
       // quien ya había creado su clave personal antes de existir el seguimiento la vincula una vez con su clave temporal

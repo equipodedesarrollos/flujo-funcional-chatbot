@@ -1042,7 +1042,28 @@ window.addEventListener("hashchange", async () => { if (/^#(acceso|usuarios)=/.t
   avisoEnlace();
   setTimeout(() => Nube.pedirConexion(), 800);
   Nube.reportarVisita();
+  setInterval(buscarVersionNueva, 90000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { buscarVersionNueva(); Nube.reportarVisita(); } });
 })();
+
+/* Si se publica una versión nueva, la página se recarga sola (guardando antes lo que se esté escribiendo),
+   para que nadie siga trabajando con una versión vieja guardada en el navegador */
+const VERSION_CARGADA = (document.querySelector('script[src*="nube.js"]')?.getAttribute("src") || "").split("v=")[1] || "";
+async function buscarVersionNueva() {
+  if (!VERSION_CARGADA || document.hidden) return;
+  try {
+    const html = await (await fetch(location.pathname + "?buscar=" + Date.now(), { cache: "no-store" })).text();
+    const nueva = (html.match(/nube\.js\?v=([0-9a-z]+)/) || [])[1];
+    if (!nueva || nueva === VERSION_CARGADA) return;
+    // no interrumpe a quien está escribiendo o tiene una ventana abierta
+    const ocupado = !$("#modal").classList.contains("hidden") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+    if (ocupado) return;
+    try { saveDraftFields(); if (RUN) await persist(); } catch {}
+    try { sessionStorage.setItem("salvia-actualizada", "1"); } catch {}
+    location.reload();
+  } catch { /* sin conexión: se intenta de nuevo más tarde */ }
+}
+try { if (sessionStorage.getItem("salvia-actualizada")) { sessionStorage.removeItem("salvia-actualizada"); setTimeout(() => toast("La plataforma se actualizó a la versión más reciente. Su trabajo quedó guardado."), 1500); } } catch {}
 
 /* Al ingresar, retoma la última prueba en curso de esa persona */
 async function afterLogin() {
