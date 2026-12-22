@@ -151,6 +151,13 @@ const Nube = {
       closeModal(); toast("Listo: sus pruebas ya se ven en el seguimiento del equipo");
     };
   },
+  async subirDeRespaldo(pruebas) {
+    if (!this.ok || !["Administrador", "Coordinación"].includes(Auth.user?.rol)) return 0;
+    const equipo = new Set((typeof USUARIOS_EQUIPO !== "undefined" ? USUARIOS_EQUIPO : []).map(u => u.correo));
+    let n = 0;
+    for (const r of pruebas) if (r && r.id && r.usuario && equipo.has(r.usuario.correo) && await this.subir(r.id)) n++;
+    return n;
+  },
   alBorrar(id) { if (this.ok) this.rpc("chatbot_borrar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id }).catch(() => {}); },
   evento(accion, detalle, prueba) {
     if (!this.ok || accion === "Inicio de sesión") return;
