@@ -26,7 +26,8 @@ async function asegurarAdmin() {
   try {
     for (const anterior of ADMIN_CORREOS_ANTERIORES) {
       const viejo = await DB.users.get(anterior);
-      if (!viejo) continue;
+      // solo se mueve si es el administrador; ese correo puede pertenecer ahora a otra persona (por ejemplo un tester)
+      if (!viejo || viejo.rol !== "Administrador") continue;
       if (!(await DB.users.get(ADMIN_INICIAL.correo))) await DB.users.put({ ...viejo, correo: ADMIN_INICIAL.correo });
       await DB.users.del(anterior);
       if (Auth.user && Auth.user.correo === anterior) { Auth.user.correo = ADMIN_INICIAL.correo; Auth.touch(); }
@@ -217,6 +218,25 @@ async function credencialesNuevas(u) {
 
 /* Al abrir un enlace de acceso, registra el usuario en este navegador */
 async function procesarEnlaceAcceso() {
+  // enlace con varios usuarios a la vez: registra al equipo completo en este navegador
+  const g = location.hash.match(/^#usuarios=([\w-]+)/);
+  if (g) {
+    try {
+      const lista = JSON.parse(deb64url(g[1]));
+      let nuevos = 0, iguales = 0;
+      for (const d of lista) {
+        if (!d.c || !d.h || !ROLES[d.r] || d.r === "Administrador") continue;
+        const prev = await DB.users.get(d.c);
+        if (!prev || (prev.debeCambiar && (prev.emitido || 0) <= d.t)) {
+          await DB.users.put({ correo: d.c, nombre: d.n, rol: d.r, sal: d.s, clave: d.h, debeCambiar: true, activo: true, emitido: d.t, creado: prev?.creado || new Date().toISOString() });
+          nuevos++;
+        } else iguales++;
+      }
+      LOGIN_OK = `Se registraron ${nuevos} usuario${nuevos === 1 ? "" : "s"} en este navegador${iguales ? ` (${iguales} ya tenían clave personal)` : ""}.`;
+    } catch { LOGIN_MSG = "El enlace de usuarios no es válido."; }
+    history.replaceState(null, "", location.pathname + location.search);
+    return;
+  }
   const m = location.hash.match(/^#acceso=([\w-]+)/);
   if (!m) return;
   try {
