@@ -7,6 +7,7 @@ const NUBE_URL = "https://kdejzqmltcyxvznfotmk.supabase.co";
 const NUBE_LLAVE = "sb_publishable_NxFvW349q9lZj9fBTLScMg_3dSgS6hk";
 const NUBE_SESION = "salvia-nube";
 const NUBE_PENDIENTES = "salvia-nube-pendientes";
+const NUBE_VERSION = "2026-12-22b";
 
 const Nube = {
   correo: "", token: "", ok: false,
@@ -103,6 +104,7 @@ const Nube = {
   // cada vez que se guarda una prueba propia, se sube (agrupando cambios seguidos)
   alGuardar(run) {
     if (!this.esMia(run) || !run.usuario) return;
+    this.visitaLuego();
     this.marcarPendiente(run.id, true);
     if (!this.ok) return;
     clearTimeout(this.timers[run.id]);
@@ -162,6 +164,27 @@ const Nube = {
     for (const r of pruebas) if (r && r.id && r.usuario && equipo.has(r.usuario.correo) && await this.subir(r.id)) n++;
     return n;
   },
+  // cada navegador que abre la plataforma se reporta, con las pruebas del equipo que tiene guardadas,
+  // para que administración las encuentre aunque la persona no haya conectado su usuario
+  navegador() {
+    try { let id = localStorage.getItem("salvia-navegador"); if (!id) { id = "nav-" + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("salvia-navegador", id); } return id; }
+    catch { return ""; }
+  },
+  async reportarVisita() {
+    const id = this.navegador(); if (!id) return;
+    try {
+      const equipo = new Set((typeof USUARIOS_EQUIPO !== "undefined" ? USUARIOS_EQUIPO : []).map(u => u.correo));
+      const mias = (await DB.all()).filter(r => r.usuario && equipo.has(r.usuario.correo) && !r.remota);
+      const sin = (l) => (l || []).map(s => ({ name: s.name, at: s.at, enNavegador: true }));
+      const pruebas = mias.map(r => ({ ...r, steps: (r.steps || []).map(s => ({ ...s, shots: sin(s.shots) })), finalShots: sin(r.finalShots) }));
+      const porPersona = {}; mias.forEach(r => { porPersona[r.usuario.correo] = (porPersona[r.usuario.correo] || 0) + 1; });
+      const usuarios = (await DB.users.all()).filter(u => equipo.has(u.correo) && !u.debeCambiar).map(u => u.correo);
+      await this.rpc("chatbot_visita", { p_id: id, p_agente: navigator.userAgent, p_version: NUBE_VERSION, p_sesion: Auth.user ? Auth.user.correo || Auth.user.nombre : "",
+        p_resumen: { pruebas: porPersona, usuarios, conectado: this.ok }, p_pruebas: pruebas });
+    } catch (e) { console.warn("No se pudo reportar el navegador", e.message); }
+  },
+  visitaLuego() { clearTimeout(this.timers.visita); this.timers.visita = setTimeout(() => this.reportarVisita(), 5000); },
+  recuperada(id, navegador) { return this.rpc("chatbot_recuperada", { p_correo: this.correo, p_token: this.token, p_id: id, p_navegador: navegador }); },
   alBorrar(id) { if (this.ok) this.rpc("chatbot_borrar_prueba", { p_correo: this.correo, p_token: this.token, p_id: id }).catch(() => {}); },
   evento(accion, detalle, prueba) {
     if (!this.ok || accion === "Inicio de sesión") return;

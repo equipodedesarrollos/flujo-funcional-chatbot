@@ -246,6 +246,7 @@ async function cargarEquipo() {
     <h3>Pruebas del equipo</h3>
     ${P.length ? `<div class="tbl-wrap"><table class="eq-tabla"><thead><tr><th>Inicio</th><th>Persona</th><th>Caso</th><th>Canal</th><th>Estado</th><th>Pasos</th><th>Actualizada</th><th></th></tr></thead>
       <tbody>${P.slice(0, 60).map(filaP).join("")}</tbody></table></div>` : `<p class="muted">Todavía nadie ha registrado pruebas.</p>`}
+    ${navegadoresHTML(d)}
     <details class="eq-bit"><summary>Actividad reciente (${Math.min((d.bitacora || []).length, 40)})</summary>
       <ul>${(d.bitacora || []).slice(0, 40).map(b => `<li><span>${haceCuanto(b.cuando)}</span><b>${esc(b.nombre || b.correo || "")}</b> ${esc(b.accion)}${b.detalle ? ` · <span class="muted">${esc(b.detalle)}</span>` : ""}</li>`).join("")}</ul></details>`;
   const traer = async (id) => { const datos = await Nube.prueba(id); if (datos) { const loc = await DB.get(id); if (!loc || loc.remota) await DB.put({ ...datos, remota: true }); } return datos; };
@@ -255,12 +256,62 @@ async function cargarEquipo() {
     b.disabled = false; b.textContent = "Ver";
   });
   $("#eq-actualizar").onclick = cargarEquipo;
+  const pasar = async (id, nav) => {
+    const datos = await Nube.recuperada(id, nav); if (!datos) return false;
+    const loc = await DB.get(id); if (!loc || loc.remota) await DB.put({ ...datos, remota: true });
+    return await Nube.subir(id);
+  };
+  $$("[data-recver]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { const datos = await Nube.recuperada(b.dataset.recver, b.dataset.nav); const loc = await DB.get(b.dataset.recver); if (!loc || loc.remota) await DB.put({ ...datos, remota: true }); detail(await DB.get(b.dataset.recver)); }
+    catch { toast("No se pudo abrir la prueba"); } b.disabled = false;
+  });
+  $$("[data-recpasar]").forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = "…";
+    try { if (await pasar(b.dataset.recpasar, b.dataset.nav)) { toast("Prueba agregada al seguimiento a nombre de quien la hizo"); cargarEquipo(); return; } } catch {}
+    toast("No se pudo pasar la prueba"); b.disabled = false; b.textContent = "Pasar al seguimiento";
+  });
+  const pt = $("#rec-todas"); if (pt) pt.onclick = async () => {
+    pt.disabled = true; pt.textContent = "Pasando…"; let n = 0;
+    for (const q of (d.recuperadas || [])) { try { if (await pasar(q.id, q.navegador)) n++; } catch {} }
+    toast(`${n} prueba${n === 1 ? "" : "s"} agregada${n === 1 ? "" : "s"} al seguimiento`); cargarEquipo();
+  };
   $("#eq-traer").onclick = async () => {
     const btn = $("#eq-traer"); btn.disabled = true; btn.textContent = "Trayendo…";
     let n = 0; for (const p of P) { try { if (await traer(p.id)) n++; } catch {} }
     toast(`${n} prueba${n === 1 ? "" : "s"} del equipo en el historial`); btn.disabled = false; btn.textContent = "Traer al historial";
   };
   EQ_TIMER = setTimeout(() => { if (VIEW === "seguimiento") cargarEquipo(); }, 60000);
+}
+
+const navCorto = (ua = "") => {
+  const b = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+  const so = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Mac OS/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
+  return so ? `${b} en ${so}` : b;
+};
+function navegadoresHTML(d) {
+  const N = d.navegadores || [], R = d.recuperadas || [];
+  const nom = Object.fromEntries((d.usuarios || []).map(u => [u.correo, u.nombre]));
+  const quien = (c) => esc(nom[c] || c);
+  const filaN = (n) => {
+    const r = n.resumen || {}, pr = Object.entries(r.pruebas || {});
+    return `<tr><td>${haceCuanto(n.ultima)}<br><span class="muted small">primera vez ${fmtDate(n.primera)}</span></td><td>${esc(navCorto(n.agente))}</td>
+      <td>${n.sesion ? quien(n.sesion) : `<span class="muted">Sin sesión abierta</span>`}${r.conectado ? "" : n.sesion ? `<br><span class="eq-st ing">sin conectar</span>` : ""}</td>
+      <td>${pr.length ? pr.map(([c, k]) => `${quien(c)}: <b>${k}</b>`).join("<br>") : `<span class="muted">Ninguna</span>`}</td>
+      <td>${(r.usuarios || []).map(quien).join(", ") || `<span class="muted">—</span>`}</td><td class="h-num">${n.visitas}</td></tr>`;
+  };
+  const filaR = (q) => `<tr><td>${fmtDate(q.inicio || q.actualizado)}</td><td>${quien(q.correo)}</td><td><b>${esc(q.caso || "Libre")}</b></td><td>${esc(q.canal || "")}</td>
+    <td>${esc(q.estado || "")}</td><td class="h-num">${q.pasos} <span class="muted small">(${q.cumple} cumplen · ${q.no_cumple} no)</span></td>
+    <td class="h-acts"><button class="btn small" data-recver="${esc(q.id)}" data-nav="${esc(q.navegador)}">Ver</button> <button class="btn small primary" data-recpasar="${esc(q.id)}" data-nav="${esc(q.navegador)}">Pasar al seguimiento</button></td></tr>`;
+  return `
+    <h3>Pruebas encontradas en los navegadores${R.length ? ` (${R.length})` : ""}</h3>
+    ${R.length ? `<p class="muted small" style="margin-top:-4px">Pruebas guardadas en el navegador de alguien del equipo que todavía no estaban en el seguimiento. Revíselas y páselas: quedan a nombre de quien las hizo. Los pantallazos siguen en el navegador de esa persona.</p>
+      <div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="btn small primary" id="rec-todas">Pasar todas al seguimiento</button></div>
+      <div class="tbl-wrap"><table class="eq-tabla"><thead><tr><th>Inicio</th><th>Persona</th><th>Caso</th><th>Canal</th><th>Estado</th><th>Pasos</th><th></th></tr></thead><tbody>${R.map(filaR).join("")}</tbody></table></div>`
+      : `<p class="muted">Ningún navegador ha reportado pruebas pendientes.</p>`}
+    <h3>Navegadores que abrieron la plataforma (${N.length})</h3>
+    ${N.length ? `<div class="tbl-wrap"><table class="eq-tabla"><thead><tr><th>Última vez</th><th>Navegador</th><th>Sesión abierta</th><th>Pruebas guardadas</th><th>Usuarios activos en él</th><th>Visitas</th></tr></thead><tbody>${N.map(filaN).join("")}</tbody></table></div>`
+      : `<p class="muted">Todavía ningún navegador se ha reportado. Aparecen aquí apenas alguien abre la plataforma con la versión actual.</p>`}`;
 }
 
 function bindSeguimiento() {
