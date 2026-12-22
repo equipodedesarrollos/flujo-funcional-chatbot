@@ -1010,7 +1010,9 @@ async function clearAll() {
 Auth.load();
 render();
 // un enlace de acceso abierto en una pestaña donde la app ya estaba abierta
-window.addEventListener("hashchange", async () => { if (location.hash.startsWith("#acceso=")) { await procesarEnlaceAcceso(); render(); } });
+// con la sesión abierta, el aviso del enlace se muestra como mensaje (la pantalla de ingreso no está visible)
+const avisoEnlace = () => { if (Auth.user && (LOGIN_OK || LOGIN_MSG)) { toast(LOGIN_OK || LOGIN_MSG); LOGIN_OK = LOGIN_MSG = ""; } };
+window.addEventListener("hashchange", async () => { if (/^#(acceso|usuarios)=/.test(location.hash)) { await procesarEnlaceAcceso(); await render(); avisoEnlace(); } });
 (async () => {
   await asegurarAdmin();
   await procesarEnlaceAcceso();
@@ -1028,6 +1030,7 @@ window.addEventListener("hashchange", async () => { if (location.hash.startsWith
   }
   // Reanuda automáticamente la última prueba en curso
   await afterLogin();
+  avisoEnlace();
 })();
 
 /* Al ingresar, retoma la última prueba en curso de esa persona */
