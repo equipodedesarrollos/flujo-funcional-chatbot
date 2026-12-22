@@ -190,6 +190,20 @@ function viewSetup() {
   const mods = [...new Set(CASES.map(c => c.modulo))];
   const pend = ALL_RUNS.filter(r => r.status === "en curso" && esArbolActual(r) && r.usuario && r.usuario.correo === Auth.user.correo);
   const caseOpts = mods.map(m => `<optgroup label="${esc(m)}">${CASES.filter(c => c.modulo === m).map(c => `<option value="${c.id}">${c.id} · ${esc(c.pasos.slice(0, 80))}</option>`).join("")}</optgroup>`).join("");
+  // último resultado de cada caso con el árbol vigente, para saber qué falta por probar
+  const ultimo = {};
+  ALL_RUNS.filter(r => r.caseId && r.status !== "en curso" && esArbolActual(r)).sort((a, b) => a.start.localeCompare(b.start)).forEach(r => ultimo[r.caseId] = r.result);
+  const estadoDe = (id) => ultimo[id] === "Pasa" ? "pasa" : ultimo[id] ? "falla" : "pendiente";
+  const nPend = CASES.filter(c => estadoDe(c.id) === "pendiente").length;
+  const nFalla = CASES.filter(c => estadoDe(c.id) === "falla").length;
+  const ETQ = { pendiente: "Sin probar", pasa: "Pasa", falla: "Falla" };
+  const pickItems = mods.map(m => `<li class="pk-mod">${esc(m)}</li>` + CASES.filter(c => c.modulo === m).map(c => {
+    const st = estadoDe(c.id);
+    return `<li><button type="button" class="pk-item" data-pick="${c.id}" data-estado="${st}" data-crit="${c.prioridad === "Crítica" ? 1 : 0}"
+      data-texto="${esc((c.id + " " + c.modulo + " " + c.pasos + " " + c.ruta).toLowerCase())}">
+      <b>${c.id}</b><span class="pk-txt">${esc(c.pasos)}</span>
+      <span class="pk-tags">${c.prioridad === "Crítica" ? `<i class="pk-crit">Crítica</i>` : ""}<i class="pk-st ${st}">${ETQ[st]}</i></span>
+    </button></li>`; }).join("")).join("");
   const nodeOpts = NODE_ORDER.map(id => `<option value="${id}" ${id === "Na" ? "selected" : ""}>${esc(nodeLabel(id))}</option>`).join("");
   return `
   ${cycleBar(null, [])}
@@ -201,9 +215,27 @@ function viewSetup() {
         ${pend.length ? `<p class="pend">Tiene ${pend.length} prueba${pend.length === 1 ? "" : "s"} en curso: ${pend.map(r => `<button class="link" data-resume="${r.id}">${esc(r.caseId || "libre")} · ${fmtDate(r.start)}</button>`).join(" · ")}</p>` : ""}
       </div>
       <form id="setup" class="form">
-        <label class="f full">Caso del plan de pruebas
-          <select name="caseId"><option value="">— Recorrido libre (sin caso) —</option>${caseOpts}</select>
-        </label>
+        <div class="full picker">
+          <div class="pk-head">
+            <span class="pk-lbl">Caso del plan de pruebas</span>
+            ${nPend ? `<button type="button" class="btn small" id="pk-next">Tomar el siguiente pendiente</button>` : ""}
+          </div>
+          <select name="caseId" class="hidden" aria-hidden="true" tabindex="-1"><option value="">— Recorrido libre (sin caso) —</option>${caseOpts}</select>
+          <div class="pk-tools">
+            <input type="search" id="pk-buscar" placeholder="Buscar por código, nodo o texto (ej. RC1, ubicación)">
+            <div class="pk-chips" role="group" aria-label="Filtrar casos">
+              <button type="button" data-pkf="pendiente" class="${nPend ? "on" : ""}">Sin probar <span>${nPend}</span></button>
+              <button type="button" data-pkf="crit">Críticos <span>${CASES.filter(c => c.prioridad === "Crítica").length}</span></button>
+              <button type="button" data-pkf="falla">Con falla <span>${nFalla}</span></button>
+              <button type="button" data-pkf="todos" class="${nPend ? "" : "on"}">Todos <span>${CASES.length}</span></button>
+            </div>
+          </div>
+          <ul class="pk-list" id="pk-list">
+            <li><button type="button" class="pk-item pk-libre" data-pick="" data-estado="libre" data-crit="0" data-texto="recorrido libre"><b>Libre</b><span class="pk-txt">Recorrido libre, sin caso del plan</span></button></li>
+            ${pickItems}
+          </ul>
+          <p class="pk-vacio hidden" id="pk-vacio">No hay casos con ese filtro.</p>
+        </div>
         <div class="full" id="case-preview"></div>
         <label class="f">Tester <input name="tester" required readonly value="${esc(Auth.user.nombre)}" title="Se toma de la sesión"></label>
         <label class="f">Canal
@@ -616,7 +648,33 @@ function bindView() {
       $("#setup-side").innerHTML = setupSide(c);
       bindPanel(); scrollFlowTo(caseRouteList(c)[0] || "Na");
     };
+    // selector de casos: búsqueda, filtros y «siguiente pendiente»
+    let filtro = $("[data-pkf].on")?.dataset.pkf || "todos";
+    const filtrar = () => {
+      const q = ($("#pk-buscar").value || "").trim().toLowerCase();
+      let vis = 0;
+      $$("#pk-list .pk-item").forEach(b => {
+        const ok = b.dataset.estado === "libre"
+          ? (q ? b.dataset.texto.includes(q) : filtro === "todos")
+          : (filtro === "todos" || (filtro === "crit" ? b.dataset.crit === "1" : b.dataset.estado === filtro)) && (!q || b.dataset.texto.includes(q));
+        b.parentElement.hidden = !ok; if (ok && b.dataset.pick) vis++;
+      });
+      $$("#pk-list .pk-mod").forEach(li => { let n = li.nextElementSibling, alguno = false; while (n && !n.classList.contains("pk-mod")) { if (!n.hidden) alguno = true; n = n.nextElementSibling; } li.hidden = !alguno; });
+      $("#pk-vacio").classList.toggle("hidden", vis > 0);
+    };
+    const marcar = () => $$("#pk-list .pk-item").forEach(b => b.classList.toggle("sel", b.dataset.pick === sel.value));
+    $$("[data-pkf]").forEach(b => b.onclick = () => { filtro = b.dataset.pkf; $$("[data-pkf]").forEach(x => x.classList.toggle("on", x === b)); filtrar(); });
+    $("#pk-buscar").oninput = filtrar;
+    $$("#pk-list .pk-item").forEach(b => b.onclick = () => { sel.value = b.dataset.pick; sel.onchange(); });
+    const nx = $("#pk-next");
+    if (nx) nx.onclick = () => {
+      const b = $$("#pk-list .pk-item").find(x => x.dataset.estado === "pendiente" && x.dataset.pick !== sel.value && (!sel.value || CASES.findIndex(c => c.id === x.dataset.pick) > CASES.findIndex(c => c.id === sel.value)))
+        || $$("#pk-list .pk-item").find(x => x.dataset.estado === "pendiente");
+      if (b) { sel.value = b.dataset.pick; sel.onchange(); b.parentElement.hidden = false; b.scrollIntoView({ block: "nearest" }); }
+    };
+    filtrar(); marcar();
     sel.onchange = () => {
+      marcar();
       showCase();
       const c = CASES.find(x => x.id === sel.value);
       const first = c && c.ruta.split(/[ >/]+/).find(t => NODES[t]);
