@@ -1008,6 +1008,7 @@ async function clearAll() {
 }
 
 Auth.load();
+Nube.cargar();
 render();
 // un enlace de acceso abierto en una pestaña donde la app ya estaba abierta
 // con la sesión abierta, el aviso del enlace se muestra como mensaje (la pantalla de ingreso no está visible)

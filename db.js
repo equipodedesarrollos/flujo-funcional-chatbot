@@ -43,10 +43,10 @@ const DB = (() => {
   return {
     close,
     // pruebas
-    put: (run) => tx(RUNS, "readwrite", s => s.put(run)),
+    put: (run) => tx(RUNS, "readwrite", s => s.put(run)).then(r => { if (typeof Nube !== "undefined") Nube.alGuardar(run); return r; }),
     get: (id) => tx(RUNS, "readonly", s => s.get(id)).then(canalActual),
     all: () => tx(RUNS, "readonly", s => s.getAll()).then(rs => rs.map(canalActual)),
-    del: (id) => tx(RUNS, "readwrite", s => s.delete(id)),
+    del: (id) => tx(RUNS, "readwrite", s => s.delete(id)).then(r => { if (typeof Nube !== "undefined") Nube.alBorrar(id); return r; }),
     clear: () => tx(RUNS, "readwrite", s => s.clear()),
     // usuarios de este navegador
     users: {
