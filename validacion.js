@@ -8,6 +8,13 @@ const HZ_KEY = "salvia-hz-estado", DEF_KEY = "salvia-def-estado";
 const loadMap = (k) => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
 const saveMap = (k, m) => { try { localStorage.setItem(k, JSON.stringify(m)); } catch {} };
 let VAL_FILTER = "Todos";
+// Fecha de las pruebas que entran en el informe descargado
+const VREP = { fecha: "todas", desde: new Date().toLocaleDateString("en-CA"), hasta: new Date().toLocaleDateString("en-CA") };
+const vrepTexto = () => {
+  const f = (d) => d.split("-").reverse().join("/");
+  return VREP.fecha === "hoy" ? `pruebas de hoy (${f(HOY())})` : VREP.fecha === "dia" ? `pruebas del ${f(VREP.desde)}` : VREP.fecha === "rango" ? `pruebas del ${f(VREP.desde)} al ${f(VREP.hasta)}` : "todas las pruebas";
+};
+const vrepArchivo = () => VREP.fecha === "hoy" ? HOY() : VREP.fecha === "dia" ? VREP.desde : VREP.fecha === "rango" ? `${VREP.desde}_a_${VREP.hasta}` : "todas_las_fechas";
 
 // Hallazgos con el estado que haya cambiado el equipo encima del estado original
 function hzList() {
@@ -142,6 +149,12 @@ async function viewValidacion() {
     <aside class="card vnav">
       <h3>Validación del bot</h3>
       ${nav.map(n => `<a href="#v-${n[0]}" data-vnav="${n[0]}">${n[1]}</a>`).join("")}
+      <div class="vrep">
+        <label>Pruebas del informe
+          <select id="vrep-fecha"><option value="todas"${VREP.fecha === "todas" ? " selected" : ""}>Todas las fechas</option><option value="hoy"${VREP.fecha === "hoy" ? " selected" : ""}>Hoy</option><option value="dia"${VREP.fecha === "dia" ? " selected" : ""}>Un día…</option><option value="rango"${VREP.fecha === "rango" ? " selected" : ""}>Entre fechas…</option></select></label>
+        <input type="date" id="vrep-desde" value="${VREP.desde}" title="${VREP.fecha === "rango" ? "Desde" : "Día"}"${["dia", "rango"].includes(VREP.fecha) ? "" : " hidden"}>
+        <input type="date" id="vrep-hasta" value="${VREP.hasta}" title="Hasta"${VREP.fecha === "rango" ? "" : " hidden"}>
+      </div>
       <button class="btn primary small" id="val-report">Descargar informe</button>
     </aside>
     <div class="vmain">${valSections(runs, "app")}</div>
@@ -163,8 +176,17 @@ function bindValidacion() {
   });
   $$("[data-vgo]").forEach(a => a.onclick = (e) => { e.preventDefault(); VAL_FILTER = a.dataset.vgo; render().then(() => document.getElementById("v-hallazgos")?.scrollIntoView({ behavior: "smooth", block: "start" })); });
   $$("[data-vfilter]").forEach(b => b.onclick = () => { VAL_FILTER = b.dataset.vfilter; const y = window.scrollY; render().then(() => window.scrollTo(0, y)); });
+  const vf = $("#vrep-fecha");
+  if (vf) {
+    const vis = () => { $("#vrep-desde").hidden = !["dia", "rango"].includes(VREP.fecha); $("#vrep-hasta").hidden = VREP.fecha !== "rango"; $("#vrep-desde").title = VREP.fecha === "rango" ? "Desde" : "Día"; };
+    vf.onchange = () => { VREP.fecha = vf.value; vis(); };
+    $("#vrep-desde").onchange = (e) => { if (e.target.value) VREP.desde = e.target.value; if (VREP.hasta < VREP.desde) { VREP.hasta = VREP.desde; $("#vrep-hasta").value = VREP.hasta; } };
+    $("#vrep-hasta").onchange = (e) => { if (e.target.value) VREP.hasta = e.target.value; if (VREP.hasta < VREP.desde) { VREP.desde = VREP.hasta; $("#vrep-desde").value = VREP.desde; } };
+  }
   const rep = $("#val-report"); if (rep) rep.onclick = async () => {
-    const runs = await DB.all();
+    const runs = filtroExport(await DB.all(), VREP);
+    if (!runs.length) return toast(`No hay pruebas para el informe (${vrepTexto()}).`);
+    logEvent("Informe de validación descargado", `${runs.length} pruebas · ${vrepTexto()}`);
     const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Validación del chatbot SALVIA</title><style>
       body{font-family:"Nunito Sans","Segoe UI",Arial,sans-serif;color:#23182a;margin:28px;font-size:13px;line-height:1.4}
       header{display:flex;align-items:center;gap:18px;border-bottom:4px solid #c7a4d1;padding-bottom:10px;margin-bottom:16px}
@@ -177,8 +199,8 @@ function bindValidacion() {
       .verdict-box{display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:10px;background:#fde8e6;margin-bottom:10px}.verdict-box.ok{background:#e4f5eb}.vb-ico{font-size:22px;font-weight:bold}
       .mp{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mp-col{border:1px solid #ddd;border-radius:10px}.mp-head{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #ddd}.mp-head span{display:block;font-size:11px;color:#666}.mp-ic{display:none!important}.mp-item{display:flex;gap:8px;padding:8px 10px;border-bottom:1px solid #eee}.mp-item p{margin:3px 0 0}.mp-n{display:none}.mp-id{font-weight:700;color:#9c2c25}.mp-tags span{font-size:10px;border:1px solid #ccc;border-radius:8px;padding:0 5px;margin-right:3px}.mp-lbl{font-weight:700;font-size:10px}.mp-more{display:none} tr{page-break-inside:avoid} .vrun-head{margin:10px 0 4px}
     </style></head><body>
-    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">Generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")}</div></div></header>
+    <header><img src="${LOGO_DATA_URL}" alt="SALVIA"><div><h1>Validación del chatbot SALVIA</h1><div class="muted">Generado ${fmtDate(new Date().toISOString())} · por ${esc(Auth.user?.nombre || "")} · Incluye ${vrepTexto()} (${runs.length})</div></div></header>
     ${valSections(runs, "report")}</body></html>`;
-    download(`Validacion_chatbot_SALVIA_${new Date().toISOString().slice(0, 10)}.html`, html, "text/html");
+    download(`Validacion_chatbot_SALVIA_${vrepArchivo()}.html`, html, "text/html");
   };
 }

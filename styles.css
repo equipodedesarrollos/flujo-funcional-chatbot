@@ -1217,3 +1217,6 @@ button.pc:hover { outline: 2px solid var(--amarillo); outline-offset: 1px; }
 .exp-fecha select, .exp-fecha input { font-size: 13px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--lila-2); font-family: inherit; }
 .exp-fecha { flex-wrap: wrap; }
 .exp-fecha #exp-a { font-weight: 400; color: var(--gris); }
+.vrep { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 8px; padding-top: 12px; border-top: 1px solid var(--lila-2); }
+.vrep label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--morado); }
+.vrep select, .vrep input { font: inherit; font-size: 13px; font-weight: 400; padding: 6px 8px; border: 1px solid var(--lila-2); border-radius: 8px; width: 100%; box-sizing: border-box; }
