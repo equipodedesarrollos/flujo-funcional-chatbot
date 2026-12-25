@@ -552,9 +552,12 @@ async function viewHistory() {
   <section class="card">
     <div class="row" style="margin-bottom:12px">
       <h2 style="margin:0">Historial de pruebas</h2><span class="spacer"></span>
-      ${Auth.can("exportar") ? `<label class="exp-fecha">Exportar
-        <select id="exp-rango"><option value="hoy"${EXP_FECHA === "hoy" ? " selected" : ""}>Hoy</option><option value="todas"${EXP_FECHA === "todas" ? " selected" : ""}>Todas las fechas</option><option value="otra"${/^\d/.test(EXP_FECHA) ? " selected" : ""}>Otra fecha…</option></select>
-        <input type="date" id="exp-dia" value="${/^\d/.test(EXP_FECHA) ? EXP_FECHA : fechaLocal(new Date().toISOString())}"${/^\d/.test(EXP_FECHA) ? "" : " hidden"}></label>
+      ${Auth.can("exportar") ? `<span class="exp-fecha">Exportar
+        <select id="exp-rango" title="Fecha de las pruebas a exportar"><option value="hoy"${EXP.fecha === "hoy" ? " selected" : ""}>Hoy</option><option value="dia"${EXP.fecha === "dia" ? " selected" : ""}>Un día…</option><option value="rango"${EXP.fecha === "rango" ? " selected" : ""}>Entre fechas…</option><option value="todas"${EXP.fecha === "todas" ? " selected" : ""}>Todas las fechas</option></select>
+        <input type="date" id="exp-desde" title="${EXP.fecha === "rango" ? "Desde" : "Día"}" value="${EXP.desde}"${["dia", "rango"].includes(EXP.fecha) ? "" : " hidden"}>
+        <span id="exp-a"${EXP.fecha === "rango" ? "" : " hidden"}>a</span>
+        <input type="date" id="exp-hasta" title="Hasta" value="${EXP.hasta}"${EXP.fecha === "rango" ? "" : " hidden"}>
+        <select id="exp-version" title="Versión del árbol"><option value="todas"${EXP.version === "todas" ? " selected" : ""}>Ambas versiones</option><option value="primera"${EXP.version === "primera" ? " selected" : ""}>Primera versión</option><option value="final"${EXP.version === "final" ? " selected" : ""}>Versión final</option></select></span>
       <button class="btn small" id="exp-csv">Exportar CSV</button>
       <button class="btn small" id="exp-json">${Auth.user.rol === "Tester" ? "Descargar mis pruebas" : "Respaldo (JSON)"}</button>` : ""}
       ${Auth.can("admin") ? `<label class="btn small">Importar respaldo<input type="file" id="imp-json" accept=".json" hidden></label>
@@ -846,8 +849,8 @@ function bindView() {
     const tester = Auth.user.rol === "Tester";
     // el tester descarga solo lo suyo, para enviarlo a administración
     const pruebas = filtroExport(await DB.all()).filter(r => !tester || (r.usuario && r.usuario.correo === Auth.user.correo));
-    if (!pruebas.length) return toast(tester ? "En este navegador no hay pruebas suyas de esa fecha." : "No hay pruebas de esa fecha.");
-    await logEvent("Respaldo exportado", `${pruebas.length} pruebas`);
+    if (!pruebas.length) return toast(`${tester ? "En este navegador no hay pruebas suyas" : "No hay pruebas"} para exportar (${textoExport()}).`);
+    await logEvent("Respaldo exportado", `${pruebas.length} pruebas · ${textoExport()}`);
     const data = { formato: "salvia-respaldo-2", exportado: new Date().toISOString(), por: Auth.user.nombre, arbol: TREE_VERSION, pruebas, bitacora: await DB.log.all() };
     const quien = tester ? "_" + Auth.user.correo.split("@")[0] : "";
     download(`salvia_pruebas${tester ? "" : "_respaldo"}${quien}_${etiquetaExport()}.json`, JSON.stringify(tester ? { ...data, bitacora: (data.bitacora || []).filter(e => e.correo === Auth.user.correo || e.usuario === Auth.user.correo) } : data), "application/json");
@@ -858,9 +861,14 @@ function bindView() {
     await clearAll(); await logEvent("Limpieza de pruebas", "Se borraron todas las pruebas de este navegador"); toast("Sistema limpio"); VIEW = "ejecutar"; render();
   };
   const ec = $("#exp-csv"); if (ec) ec.onclick = exportCSV;
-  const er = $("#exp-rango"), ed = $("#exp-dia");
-  if (er) er.onchange = () => { ed.hidden = er.value !== "otra"; EXP_FECHA = er.value === "otra" ? ed.value : er.value; };
-  if (ed) ed.onchange = () => { if (er.value === "otra" && ed.value) EXP_FECHA = ed.value; };
+  const er = $("#exp-rango");
+  if (er) {
+    const vis = () => { $("#exp-desde").hidden = !["dia", "rango"].includes(EXP.fecha); $("#exp-a").hidden = $("#exp-hasta").hidden = EXP.fecha !== "rango"; $("#exp-desde").title = EXP.fecha === "rango" ? "Desde" : "Día"; };
+    er.onchange = () => { EXP.fecha = er.value; vis(); };
+    $("#exp-desde").onchange = (e) => { if (e.target.value) EXP.desde = e.target.value; if (EXP.hasta < EXP.desde) { EXP.hasta = EXP.desde; $("#exp-hasta").value = EXP.hasta; } };
+    $("#exp-hasta").onchange = (e) => { if (e.target.value) EXP.hasta = e.target.value; if (EXP.hasta < EXP.desde) { EXP.desde = EXP.hasta; $("#exp-desde").value = EXP.desde; } };
+    $("#exp-version").onchange = (e) => { EXP.version = e.target.value; };
+  }
   const ij = $("#imp-json"); if (ij) ij.onchange = async () => {
     try {
       const data = JSON.parse(await ij.files[0].text());
@@ -991,25 +999,33 @@ async function report(id) {
 }
 
 /* Fecha de exportación: «hoy» (por defecto), «todas» o un día AAAA-MM-DD, según la hora local */
-let EXP_FECHA = "hoy";
 const fechaLocal = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-CA"); };
+const HOY = () => fechaLocal(new Date().toISOString());
+// Exportación: fecha (hoy, un día, entre fechas o todas) y versión del árbol (primera, final o ambas)
+const EXP = { fecha: "hoy", desde: HOY(), hasta: HOY(), version: "todas" };
 function filtroExport(runs) {
-  if (EXP_FECHA === "todas") return runs;
-  const dia = EXP_FECHA === "hoy" ? fechaLocal(new Date().toISOString()) : EXP_FECHA;
-  // cuenta la prueba si empezó ese día o si se registró algún paso ese día
-  return runs.filter(r => fechaLocal(r.start) === dia || (r.steps || []).some(s => s.at && fechaLocal(s.at) === dia));
+  const [ini, fin] = EXP.fecha === "hoy" ? [HOY(), HOY()] : EXP.fecha === "dia" ? [EXP.desde, EXP.desde] : EXP.fecha === "rango" ? [EXP.desde, EXP.hasta] : [null, null];
+  const enRango = (iso) => { const d = iso && fechaLocal(iso); return !!d && d >= ini && d <= fin; };
+  return runs
+    .filter(r => EXP.version === "todas" || (EXP.version === "final") === esArbolActual(r))
+    // cuenta la prueba si empezó en esas fechas o si se registró algún paso en ellas
+    .filter(r => !ini || enRango(r.start) || (r.steps || []).some(s => enRango(s.at)));
 }
-const etiquetaExport = () => EXP_FECHA === "todas" ? "todas_" + fechaLocal(new Date().toISOString()) : (EXP_FECHA === "hoy" ? fechaLocal(new Date().toISOString()) : EXP_FECHA);
+const etiquetaExport = () => {
+  const f = EXP.fecha === "hoy" ? HOY() : EXP.fecha === "dia" ? EXP.desde : EXP.fecha === "rango" ? `${EXP.desde}_a_${EXP.hasta}` : "todas_las_fechas";
+  return f + (EXP.version === "primera" ? "_primera_version" : EXP.version === "final" ? "_version_final" : "");
+};
+const textoExport = () => `${EXP.fecha === "todas" ? "todas las fechas" : etiquetaExport().split("_primera")[0].split("_version")[0].replace("_a_", " a ")} · ${EXP.version === "todas" ? "ambas versiones" : EXP.version === "primera" ? "primera versión" : "versión final"}`;
 
 async function exportCSV() {
   const runs = filtroExport(await DB.all());
-  if (!runs.length) return toast("No hay pruebas de esa fecha para exportar.");
+  if (!runs.length) return toast(`No hay pruebas para exportar (${textoExport()}).`);
   const head = ["id_prueba", "arbol", "caso", "registrada_por", "correo", "canal", "version_bot", "ambiente", "inicio", "resultado_caso", "defecto", "paso", "nodo", "respuesta", "destino_esperado", "destino_real", "resultado_paso", "observaciones", "num_pantallazos", "paso_registrado_por", "fecha_paso"];
   const rows = [head];
   // una prueba sin pasos registrados también sale, con una fila sin paso
   runs.forEach(r => (r.steps || []).length ? null : rows.push([r.id, nombreVersion(r.treeVersion), r.caseId, r.usuario ? r.usuario.nombre : r.tester, r.usuario ? r.usuario.correo : "", r.canal, r.version, r.ambiente, r.start, r.result || "En curso", r.defect, "", "", "", "", "", "", r.finalNote || "", (r.finalShots || []).length, "", r.end || ""]));
   runs.forEach(r => (r.steps || []).forEach((s, i) => rows.push([r.id, nombreVersion(r.treeVersion), r.caseId, r.usuario ? r.usuario.nombre : r.tester, r.usuario ? r.usuario.correo : "", r.canal, r.version, r.ambiente, r.start, r.result || "En curso", r.defect, i + 1, s.nodeId, answerText(s), s.expected, s.realNode || s.expected, s.verdict, s.note, s.shots.length, s.porNombre || "", s.at || ""])));
-  logEvent("CSV exportado", `${runs.length} pruebas · ${EXP_FECHA === "todas" ? "todas las fechas" : etiquetaExport()}`);
+  logEvent("CSV exportado", `${runs.length} pruebas · ${textoExport()}`);
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\r\n");
   download(`salvia_pruebas_${etiquetaExport()}.csv`, csv, "text/csv");
 }
