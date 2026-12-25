@@ -1003,11 +1003,11 @@ const fechaLocal = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.
 const HOY = () => fechaLocal(new Date().toISOString());
 // Exportación: fecha (hoy, un día, entre fechas o todas) y versión del árbol (primera, final o ambas)
 const EXP = { fecha: "hoy", desde: HOY(), hasta: HOY(), version: "todas" };
-function filtroExport(runs) {
-  const [ini, fin] = EXP.fecha === "hoy" ? [HOY(), HOY()] : EXP.fecha === "dia" ? [EXP.desde, EXP.desde] : EXP.fecha === "rango" ? [EXP.desde, EXP.hasta] : [null, null];
+function filtroExport(runs, F = EXP) {
+  const [ini, fin] = F.fecha === "hoy" ? [HOY(), HOY()] : F.fecha === "dia" ? [F.desde, F.desde] : F.fecha === "rango" ? [F.desde, F.hasta] : [null, null];
   const enRango = (iso) => { const d = iso && fechaLocal(iso); return !!d && d >= ini && d <= fin; };
   return runs
-    .filter(r => EXP.version === "todas" || (EXP.version === "final") === esArbolActual(r))
+    .filter(r => !F.version || F.version === "todas" || (F.version === "final") === esArbolActual(r))
     // cuenta la prueba si empezó en esas fechas o si se registró algún paso en ellas
     .filter(r => !ini || enRango(r.start) || (r.steps || []).some(s => enRango(s.at)));
 }
